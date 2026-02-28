@@ -1,5 +1,16 @@
 'use client'
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+
+export type Account = {
+  id: number
+  type: string
+  institution: string
+  accountName: string
+  accountNumber: string
+  value: number
+  owner: string
+  notes: string
+}
 
 export type Client = {
   id: string
@@ -16,6 +27,7 @@ export type Client = {
   lastReview: string
   tags: string[]
   hasData: boolean
+  accounts: Account[]
 }
 
 const defaultClients: Client[] = [
@@ -34,6 +46,14 @@ const defaultClients: Client[] = [
     lastReview: 'Feb 12, 2026',
     tags: ['Retirement', 'Estate', 'College'],
     hasData: true,
+    accounts: [
+      { id: 1, type: 'Brokerage', institution: 'Fidelity', accountName: 'Joint Brokerage', accountNumber: '4821', value: 1240000, owner: 'Joint', notes: '' },
+      { id: 2, type: '401k', institution: 'Vanguard', accountName: 'Robert 401k', accountNumber: '3842', value: 480000, owner: 'Robert Chen', notes: '' },
+      { id: 3, type: 'IRA', institution: 'Fidelity', accountName: 'Sarah IRA', accountNumber: '2910', value: 200000, owner: 'Sarah Chen', notes: '' },
+      { id: 4, type: 'Roth IRA', institution: 'Schwab', accountName: 'Robert Roth IRA', accountNumber: '7741', value: 180000, owner: 'Robert Chen', notes: '' },
+      { id: 5, type: 'Savings', institution: 'Chase', accountName: 'HYSA', accountNumber: '5512', value: 240000, owner: 'Joint', notes: '' },
+      { id: 6, type: 'Real Estate', institution: 'Primary Residence', accountName: '14 Maple Dr', accountNumber: '', value: 1850000, owner: 'Joint', notes: '' },
+    ],
   },
   {
     id: 'CLT-3142',
@@ -46,10 +66,11 @@ const defaultClients: Client[] = [
     portfolio: '$1.62M',
     ytd: '+6.2%',
     ytdUp: true,
-    goalScore: 72,
+    goalScore: 0,
     lastReview: 'Jan 28, 2026',
     tags: ['Retirement', 'Income'],
-    hasData: true,
+    hasData: false,
+    accounts: [],
   },
   {
     id: 'CLT-5093',
@@ -62,10 +83,11 @@ const defaultClients: Client[] = [
     portfolio: '$840K',
     ytd: '+18.2%',
     ytdUp: true,
-    goalScore: 61,
+    goalScore: 0,
     lastReview: 'Feb 18, 2026',
     tags: ['Growth', 'Tax'],
-    hasData: true,
+    hasData: false,
+    accounts: [],
   },
   {
     id: 'CLT-2817',
@@ -78,10 +100,11 @@ const defaultClients: Client[] = [
     portfolio: '$5.14M',
     ytd: '+4.1%',
     ytdUp: true,
-    goalScore: 44,
+    goalScore: 0,
     lastReview: 'Dec 14, 2025',
     tags: ['Estate', 'Charitable', 'Trust'],
-    hasData: true,
+    hasData: false,
+    accounts: [],
   },
   {
     id: 'CLT-6204',
@@ -94,10 +117,11 @@ const defaultClients: Client[] = [
     portfolio: '$1.12M',
     ytd: '+8.8%',
     ytdUp: true,
-    goalScore: 78,
+    goalScore: 0,
     lastReview: 'Feb 22, 2026',
     tags: ['Retirement', 'Insurance'],
-    hasData: true,
+    hasData: false,
+    accounts: [],
   },
   {
     id: 'CLT-7731',
@@ -110,10 +134,11 @@ const defaultClients: Client[] = [
     portfolio: '$2.48M',
     ytd: '-1.2%',
     ytdUp: false,
-    goalScore: 38,
+    goalScore: 0,
     lastReview: 'Sep 04, 2025',
     tags: ['Business', 'Estate'],
-    hasData: true,
+    hasData: false,
+    accounts: [],
   },
 ]
 
@@ -121,16 +146,32 @@ type ClientContextType = {
   clients: Client[]
   addClient: (client: Client) => void
   getClient: (id: string) => Client | undefined
+  updateClient: (id: string, updates: Partial<Client>) => void
 }
 
 const ClientContext = createContext<ClientContextType>({
   clients: defaultClients,
   addClient: () => {},
   getClient: (id: string) => defaultClients.find(c => c.id === id),
+  updateClient: () => {},
 })
 
 export function ClientProvider({ children }: { children: ReactNode }) {
-  const [clients, setClients] = useState<Client[]>(defaultClients)
+  const [clients, setClients] = useState<Client[]>(() => {
+    if (typeof window === 'undefined') return defaultClients
+    try {
+      const saved = localStorage.getItem('wealth-terminal-clients')
+      return saved ? JSON.parse(saved) : defaultClients
+    } catch {
+      return defaultClients
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('wealth-terminal-clients', JSON.stringify(clients))
+    } catch {}
+  }, [clients])
 
   function addClient(client: Client) {
     setClients(prev => [client, ...prev])
@@ -140,8 +181,12 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     return clients.find(c => c.id === id)
   }
 
+  function updateClient(id: string, updates: Partial<Client>) {
+    setClients(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c))
+  }
+
   return (
-    <ClientContext.Provider value={{ clients, addClient, getClient }}>
+    <ClientContext.Provider value={{ clients, addClient, getClient, updateClient }}>
       {children}
     </ClientContext.Provider>
   )

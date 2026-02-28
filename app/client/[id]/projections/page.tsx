@@ -16,6 +16,17 @@ export default function ClientProjections() {
   const [monthlyContrib, setMonthlyContrib] = useState(4000)
   const [expectedReturn, setExpectedReturn] = useState(6.8)
 
+  // Parse portfolio value from client string e.g. "$2.94M" or "$840K"
+  function parsePortfolioValue(str: string): number {
+    if (!str) return 0
+    const clean = str.replace('$', '').trim()
+    if (clean.endsWith('M')) return parseFloat(clean) * 1000000
+    if (clean.endsWith('K')) return parseFloat(clean) * 1000
+    return parseFloat(clean) || 0
+  }
+
+  const startVal = client ? parsePortfolioValue(client.portfolio) : 0
+
   const scenarios = [
     { label: 'Conservative', return: 4.2, color: '#00aacc' },
     { label: 'Moderate', return: expectedReturn, color: '#ff6600' },
@@ -23,7 +34,7 @@ export default function ClientProjections() {
     { label: 'Stress Test', return: 1.8, color: '#ff2244' },
   ]
 
-  useEffect(() => { loadCharts() }, [activeScenario, timeHorizon, monthlyContrib, expectedReturn])
+  useEffect(() => { if (client?.hasData) loadCharts() }, [activeScenario, timeHorizon, monthlyContrib, expectedReturn, client])
 
   async function loadCharts() {
     if (typeof window !== 'undefined' && !window.Chart) {
@@ -39,9 +50,9 @@ export default function ClientProjections() {
     drawSavingsChart()
   }
 
-  function projectWealth(startVal, annualReturn, years, monthlyContribution) {
-    const data = [startVal]
-    let val = startVal
+  function projectWealth(start, annualReturn, years, monthlyContribution) {
+    const data = [start]
+    let val = start
     for (let i = 0; i < years; i++) {
       val = val * (1 + annualReturn / 100) + monthlyContribution * 12
       data.push(Math.round(val))
@@ -62,7 +73,7 @@ export default function ClientProjections() {
         labels,
         datasets: scenarios.map((s, i) => ({
           label: s.label,
-          data: projectWealth(2940000, s.return, timeHorizon, monthlyContrib),
+          data: projectWealth(startVal, s.return, timeHorizon, monthlyContrib),
           borderColor: s.color,
           backgroundColor: i === activeScenario ? s.color + '15' : 'transparent',
           borderWidth: i === activeScenario ? 2.5 : 1,
@@ -93,7 +104,7 @@ export default function ClientProjections() {
     if (existing) existing.destroy()
     const retireYear = 2025 + (retireAge - 55)
     const labels = Array.from({ length: 10 }, (_, i) => (retireYear + i).toString())
-    const portfolioVal = projectWealth(2940000, expectedReturn, retireAge - 55, monthlyContrib).slice(-1)[0]
+    const portfolioVal = projectWealth(startVal, expectedReturn, retireAge - 55, monthlyContrib).slice(-1)[0]
     const annualWithdrawal = portfolioVal * 0.04
     new window.Chart(ctx, {
       type: 'bar',
@@ -124,7 +135,7 @@ export default function ClientProjections() {
     const startYear = 2025
     const labels = Array.from({ length: timeHorizon + 1 }, (_, i) => (startYear + i).toString())
     const contributions = Array.from({ length: timeHorizon + 1 }, (_, i) => Math.round(monthlyContrib * 12 * i / 1000))
-    const growth = projectWealth(2940000, expectedReturn, timeHorizon, monthlyContrib).map((v, i) => Math.round((v - 2940000 - monthlyContrib * 12 * i) / 1000))
+    const growth = projectWealth(startVal, expectedReturn, timeHorizon, monthlyContrib).map((v, i) => Math.round((v - startVal - monthlyContrib * 12 * i) / 1000))
     new window.Chart(ctx, {
       type: 'bar',
       data: {
@@ -150,10 +161,19 @@ export default function ClientProjections() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
   )
 
-  const projectedValue = projectWealth(2940000, expectedReturn, timeHorizon, monthlyContrib).slice(-1)[0]
+  if (!client.hasData) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+      <div style={{ fontSize: '32px' }}>📈</div>
+      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>NO PROJECTIONS YET</div>
+      <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Complete account setup first to generate projections for {client.name}</div>
+    </div>
+  )
+
+  const projectedValue = projectWealth(startVal, expectedReturn, timeHorizon, monthlyContrib).slice(-1)[0]
   const retirementIncome = projectedValue * 0.04
   const totalContributions = monthlyContrib * 12 * timeHorizon
-  const investmentGrowth = projectedValue - 2940000 - totalContributions
+  const investmentGrowth = projectedValue - startVal - totalContributions
+  const startValDisplay = startVal >= 1000000 ? '$' + (startVal/1000000).toFixed(2) + 'M' : '$' + (startVal/1000).toFixed(0) + 'K'
 
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
@@ -161,7 +181,7 @@ export default function ClientProjections() {
       <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg-panel2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
         <div>
           <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{client.name}</div>
-          <div style={{ fontSize: '9px', color: 'var(--text-dim)', marginTop: '2px', letterSpacing: '1px' }}>{client.id} · WEALTH PROJECTIONS · {timeHorizon}-YEAR OUTLOOK</div>
+          <div style={{ fontSize: '9px', color: 'var(--text-dim)', marginTop: '2px', letterSpacing: '1px' }}>{client.id} · WEALTH PROJECTIONS · {timeHorizon}-YEAR OUTLOOK · STARTING {startValDisplay}</div>
         </div>
         <div style={{ display: 'flex', gap: '6px' }}>
           {[10, 20, 30].map(y => (
@@ -174,9 +194,9 @@ export default function ClientProjections() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         {[
+          { label: 'Starting Portfolio', value: startValDisplay, sub: 'Current value', color: 'var(--cyan)' },
           { label: 'Projected Value', value: '$' + (projectedValue/1000000).toFixed(2) + 'M', sub: timeHorizon + '-year base case', color: 'var(--green)' },
           { label: 'Retirement Income', value: '$' + Math.round(retirementIncome/1000) + 'K/yr', sub: '4% withdrawal rule', color: 'var(--orange)' },
-          { label: 'Total Contributions', value: '$' + Math.round(totalContributions/1000) + 'K', sub: 'Over ' + timeHorizon + ' years', color: 'var(--cyan)' },
           { label: 'Investment Growth', value: '$' + (investmentGrowth/1000000).toFixed(2) + 'M', sub: 'Compounding returns', color: 'var(--green)' },
         ].map(m => (
           <div key={m.label} style={{ padding: '12px 16px', borderRight: '1px solid var(--border)', background: 'var(--bg-panel2)' }}>
@@ -215,27 +235,11 @@ export default function ClientProjections() {
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
             <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>PROJECTED RETIREMENT INCOME · 10 YEARS POST-RETIREMENT</div>
             <div style={{ height: '180px', position: 'relative' }}><canvas ref={incomeRef} /></div>
-            <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
-              {[{ color: '#ff6600', label: 'Portfolio Withdrawals (4%)' }, { color: '#00cc44', label: 'Social Security' }].map(l => (
-                <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '9px', color: 'var(--text-secondary)' }}>
-                  <div style={{ width: '8px', height: '3px', background: l.color, borderRadius: '1px' }} />
-                  {l.label}
-                </div>
-              ))}
-            </div>
           </div>
 
           <div style={{ padding: '12px 16px' }}>
             <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>CONTRIBUTIONS VS INVESTMENT GROWTH</div>
             <div style={{ height: '180px', position: 'relative' }}><canvas ref={savingsRef} /></div>
-            <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
-              {[{ color: '#00aacc', label: 'Your Contributions' }, { color: '#ff6600', label: 'Investment Growth' }].map(l => (
-                <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '9px', color: 'var(--text-secondary)' }}>
-                  <div style={{ width: '8px', height: '3px', background: l.color, borderRadius: '1px' }} />
-                  {l.label}
-                </div>
-              ))}
-            </div>
           </div>
         </div>
 
@@ -284,7 +288,7 @@ export default function ClientProjections() {
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
               <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '8px' }}>SCENARIO BREAKDOWN</div>
               {scenarios.map(s => {
-                const val = projectWealth(2940000, s.return, timeHorizon, monthlyContrib).slice(-1)[0]
+                const val = projectWealth(startVal, s.return, timeHorizon, monthlyContrib).slice(-1)[0]
                 return (
                   <div key={s.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -303,7 +307,8 @@ export default function ClientProjections() {
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
               <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '8px' }}>ASSUMPTIONS</div>
               {[
-                { label: 'Starting Value', value: '$2.94M' },
+                { label: 'Starting Value', value: startValDisplay },
+                { label: 'Risk Profile', value: client.riskLabel },
                 { label: 'Inflation Rate', value: '2.8%' },
                 { label: 'Withdrawal Rate', value: '4.0%' },
                 { label: 'Tax Rate', value: '32%' },

@@ -66,6 +66,14 @@ export default function ClientEstate() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
   )
 
+  if (!client.hasData) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+      <div style={{ fontSize: '32px' }}>🏛</div>
+      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>NO ESTATE DATA YET</div>
+      <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Complete account setup first to view estate planning for {client.name}</div>
+    </div>
+  )
+
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
 

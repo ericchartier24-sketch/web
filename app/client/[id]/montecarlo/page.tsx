@@ -16,6 +16,16 @@ export default function ClientMonteCarlo() {
   const [timeHorizon, setTimeHorizon] = useState(30)
   const [results, setResults] = useState(null)
 
+  function parsePortfolioValue(str: string): number {
+    if (!str) return 0
+    const clean = str.replace('$', '').trim()
+    if (clean.endsWith('M')) return parseFloat(clean) * 1000000
+    if (clean.endsWith('K')) return parseFloat(clean) * 1000
+    return parseFloat(clean) || 0
+  }
+
+  const startVal = client ? parsePortfolioValue(client.portfolio) : 0
+
   async function loadChartJS() {
     if (typeof window !== 'undefined' && !window.Chart) {
       await new Promise((resolve) => {
@@ -30,7 +40,7 @@ export default function ClientMonteCarlo() {
   function generatePaths(numPaths, years) {
     const paths = []
     for (let p = 0; p < numPaths; p++) {
-      let val = 2940000
+      let val = startVal
       const path = [val]
       for (let y = 0; y < years; y++) {
         const annualReturn = (Math.random() * 0.38) - 0.10
@@ -199,6 +209,14 @@ export default function ClientMonteCarlo() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
   )
 
+  if (!client.hasData) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+      <div style={{ fontSize: '32px' }}>🎲</div>
+      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>NO SIMULATION DATA YET</div>
+      <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Complete account setup first to run Monte Carlo simulations for {client.name}</div>
+    </div>
+  )
+
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
 
@@ -327,7 +345,7 @@ export default function ClientMonteCarlo() {
                   { label: 'Simulations', value: runs.toLocaleString(), color: 'var(--text-primary)' },
                   { label: 'Horizon', value: timeHorizon + ' years', color: 'var(--text-primary)' },
                   { label: 'Withdrawal', value: withdrawalRate + '%/yr', color: 'var(--text-primary)' },
-                  { label: 'Starting Value', value: '$2.94M', color: 'var(--text-primary)' },
+                  { label: 'Starting Value', value: client.portfolio, color: 'var(--text-primary)' },
                 ].map(a => (
                   <div key={a.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
                     <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{a.label}</span>

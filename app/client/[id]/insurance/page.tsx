@@ -139,6 +139,14 @@ export default function ClientInsurance() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
   )
 
+  if (!client.hasData) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+      <div style={{ fontSize: '32px' }}>🛡</div>
+      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>NO INSURANCE DATA YET</div>
+      <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Complete account setup first to review insurance coverage for {client.name}</div>
+    </div>
+  )
+
   const totalCoverage = '$5.2M'
   const totalPremiums = '$14,800'
   const overallScore = Math.round(policies.reduce((s, p) => s + p.score, 0) / policies.length)
