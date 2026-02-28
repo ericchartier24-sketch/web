@@ -1,138 +1,281 @@
 'use client'
-import { useParams, useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { useParams } from 'next/navigation'
 import { useClients } from '@/lib/clientStore'
 import LeftPanel from '@/components/panels/LeftPanel'
-import CenterPanel from '@/components/panels/CenterPanel'
 import RightPanel from '@/components/panels/RightPanel'
 
-export default function ClientDashboard() {
+const scenarios = [
+  { label: 'Conservative', return: '4.2%', value: '$5.1M', color: 'var(--cyan)' },
+  { label: 'Moderate', return: '6.8%', value: '$6.8M', color: 'var(--orange)' },
+  { label: 'Aggressive', return: '9.4%', value: '$9.2M', color: 'var(--green)' },
+  { label: 'Stress Test', return: '1.8%', value: '$3.6M', color: 'var(--red)' },
+]
+
+const assumptions = [
+  { label: 'Starting Portfolio', value: '$2.94M' },
+  { label: 'Annual Contribution', value: '$48,000' },
+  { label: 'Retirement Year', value: '2031' },
+  { label: 'Withdrawal Rate', value: '4.0%' },
+  { label: 'Inflation Rate', value: '2.8%' },
+  { label: 'Tax Rate', value: '32%' },
+  { label: 'Social Security', value: '$42,000/yr' },
+  { label: 'Pension', value: 'None' },
+]
+
+export default function ClientProjections() {
   const { id } = useParams()
   const { getClient } = useClients()
-  const router = useRouter()
   const client = getClient(id as string)
+  const chartRef = useRef<HTMLCanvasElement>(null)
+  const incomeRef = useRef<HTMLCanvasElement>(null)
+  const [activeScenario, setActiveScenario] = useState(1)
 
-  if (!client) {
-    return (
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        gap: '12px'
-      }}>
-        <div style={{ fontSize: '32px' }}>⚠</div>
-        <div style={{ fontSize: '12px', color: 'var(--orange)', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
-        <button
-          onClick={() => router.push('/')}
-          style={{
-            padding: '8px 20px',
-            fontFamily: 'IBM Plex Mono',
-            fontSize: '10px',
-            background: 'var(--orange)',
-            border: 'none',
-            color: '#000',
-            cursor: 'pointer',
-            fontWeight: 700,
-            letterSpacing: '2px'
-          }}
-        >
-          BACK TO CLIENTS
-        </button>
-      </div>
-    )
+  useEffect(() => {
+    loadCharts()
+  }, [activeScenario])
+
+  async function loadCharts() {
+    // @ts-ignore
+    if (typeof window !== 'undefined' && !window.Chart) {
+      await new Promise<void>((resolve) => {
+        const script = document.createElement('script')
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js'
+        script.onload = () => resolve()
+        document.head.appendChild(script)
+      })
+    }
+    drawWealthChart()
+    drawIncomeChart()
   }
 
-  if (!client.hasData) {
-    return (
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        gap: '16px',
-        background: 'var(--bg-primary)'
-      }}>
-        <div style={{ fontSize: '48px' }}>👤</div>
-        <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '3px' }}>
-          {client.name.toUpperCase()}
-        </div>
-        <div style={{ fontSize: '10px', color: 'var(--text-dim)', letterSpacing: '2px' }}>
-          {client.id} · {client.riskLabel} · Risk Score {client.risk}/100
-        </div>
+  function drawWealthChart() {
+    const ctx = chartRef.current?.getContext('2d')
+    if (!ctx) return
+    // @ts-ignore
+    const existing = window.Chart.getChart(chartRef.current)
+    if (existing) existing.destroy()
 
-        <div style={{ width: '1px', height: '24px', background: 'var(--border-bright)' }} />
+    const years = ['2025','2026','2027','2028','2029','2030','2031','2032','2033','2034','2035']
+    const datasets = [
+      { data: [2940,3120,3310,3510,3720,3940,4170,4420,4680,4960,5240], color: 'var(--cyan)', label: 'Conservative' },
+      { data: [2940,3180,3440,3720,4020,4350,4710,5100,5530,5990,6820], color: '#ff6600', label: 'Moderate' },
+      { data: [2940,3260,3620,4020,4470,4970,5530,6160,6870,7670,8580], color: 'var(--green)', label: 'Aggressive' },
+      { data: [2940,3010,3050,3080,3040,3010,3060,3110,3200,3320,3480], color: 'var(--red)', label: 'Stress' },
+    ]
 
-        <div style={{ fontSize: '11px', color: 'var(--text-secondary)', letterSpacing: '1px' }}>
-          NO DATA ON FILE · GET STARTED BELOW
-        </div>
+    // @ts-ignore
+    new window.Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: years,
+        datasets: datasets.map((d, i) => ({
+          label: d.label,
+          data: d.data,
+          borderColor: d.color,
+          backgroundColor: i === activeScenario ? 'rgba(255,102,0,0.06)' : 'transparent',
+          borderWidth: i === activeScenario ? 2 : 1,
+          pointRadius: i === activeScenario ? 3 : 0,
+          tension: 0.4,
+          fill: i === activeScenario
+        }))
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#111',
+            borderColor: '#ff6600',
+            borderWidth: 1,
+            titleColor: '#ff6600',
+            bodyColor: '#e8e8e8',
+            titleFont: { family: 'IBM Plex Mono', size: 10 },
+            bodyFont: { family: 'IBM Plex Mono', size: 10 },
+            callbacks: { label: (ctx: any) => ` $${(ctx.raw/1000).toFixed(2)}M` }
+          }
+        },
+        scales: {
+          x: { grid: { color: '#1a1a1a' }, ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 } } },
+          y: {
+            grid: { color: '#1a1a1a' },
+            ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 }, callback: (v: any) => `$${(v/1000).toFixed(1)}M` }
+          }
+        }
+      }
+    })
+  }
 
-        {/* SETUP CARDS */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', marginTop: '8px', width: '680px' }}>
-          {[
-            { icon: '🎯', title: 'Set Goals', desc: 'Define retirement, college, estate and other financial goals', tab: 'goals' },
-            { icon: '📊', title: 'Add Portfolio', desc: 'Enter account balances, holdings and asset allocation', tab: 'portfolio' },
-            { icon: '📈', title: 'Run Projections', desc: 'Generate wealth projections and Monte Carlo simulations', tab: 'projections' },
-            { icon: '🏛', title: 'Estate Planning', desc: 'Set up estate documents, beneficiaries and strategies', tab: 'estate' },
-            { icon: '📋', title: 'Tax Planning', desc: 'Analyze tax liability and optimization opportunities', tab: 'tax' },
-            { icon: '🛡', title: 'Insurance Review', desc: 'Review coverage gaps and insurance recommendations', tab: 'insurance' },
-          ].map(card => (
+  function drawIncomeChart() {
+    const ctx = incomeRef.current?.getContext('2d')
+    if (!ctx) return
+    // @ts-ignore
+    const existing = window.Chart.getChart(incomeRef.current)
+    if (existing) existing.destroy()
+
+    // @ts-ignore
+    new window.Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['2031','2032','2033','2034','2035','2036','2037','2038','2039','2040'],
+        datasets: [
+          {
+            label: 'Portfolio Income',
+            data: [142,138,134,130,126,122,118,114,110,106],
+            backgroundColor: 'rgba(255,102,0,0.7)',
+            borderColor: '#ff6600',
+            borderWidth: 1
+          },
+          {
+            label: 'Social Security',
+            data: [42,43,44,45,46,47,48,49,50,51],
+            backgroundColor: 'rgba(0,204,68,0.7)',
+            borderColor: '#00cc44',
+            borderWidth: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#111',
+            borderColor: '#ff6600',
+            borderWidth: 1,
+            titleColor: '#ff6600',
+            bodyColor: '#e8e8e8',
+            titleFont: { family: 'IBM Plex Mono', size: 10 },
+            bodyFont: { family: 'IBM Plex Mono', size: 10 },
+            callbacks: { label: (ctx: any) => ` $${ctx.raw}K/yr` }
+          }
+        },
+        scales: {
+          x: { stacked: true, grid: { color: '#1a1a1a' }, ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 } } },
+          y: { stacked: true, grid: { color: '#1a1a1a' }, ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 }, callback: (v: any) => `$${v}K` } }
+        }
+      }
+    })
+  }
+
+  if (!client) return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>
+      CLIENT NOT FOUND
+    </div>
+  )
+
+  if (!client.hasData) return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+      <div style={{ fontSize: '32px' }}>📈</div>
+      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>NO PROJECTIONS YET</div>
+      <div style={{ fontSize: '10px', color: 'var(--text-secondary)', letterSpacing: '1px' }}>Add portfolio data to generate projections for {client.name}</div>
+    </div>
+  )
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr 280px', height: '100%', overflow: 'hidden' }}>
+      <LeftPanel />
+      <div style={{ borderRight: '1px solid var(--border)', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+
+        {/* SCENARIO SELECTOR */}
+        <div style={{ padding: '10px', borderBottom: '1px solid var(--border)', display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <span style={{ fontSize: '9px', color: 'var(--text-dim)', letterSpacing: '2px', marginRight: '4px' }}>SCENARIO</span>
+          {scenarios.map((s, i) => (
             <div
-              key={card.title}
-              onClick={() => router.push(`/client/${id}/${card.tab}`)}
+              key={s.label}
+              onClick={() => setActiveScenario(i)}
               style={{
-                padding: '16px',
-                border: '1px solid var(--border)',
-                borderTop: '2px solid var(--orange)',
-                background: 'var(--bg-panel)',
+                padding: '4px 12px',
+                fontSize: '9px',
+                fontFamily: 'IBM Plex Mono',
+                border: `1px solid ${i === activeScenario ? s.color : 'var(--border-bright)'}`,
+                color: i === activeScenario ? s.color : 'var(--text-secondary)',
+                background: i === activeScenario ? 'rgba(255,102,0,0.08)' : 'transparent',
                 cursor: 'pointer',
-                transition: 'all 0.15s',
-                textAlign: 'center'
+                letterSpacing: '1px',
+                textTransform: 'uppercase'
               }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--orange-glow)'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'var(--bg-panel)'}
             >
-              <div style={{ fontSize: '24px', marginBottom: '8px' }}>{card.icon}</div>
-              <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '1px', marginBottom: '6px' }}>
-                {card.title.toUpperCase()}
-              </div>
-              <div style={{ fontSize: '9px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                {card.desc}
-              </div>
+              {s.label}
             </div>
           ))}
         </div>
 
-        <button
-          onClick={() => router.push('/')}
-          style={{
-            marginTop: '8px',
-            padding: '6px 16px',
-            fontFamily: 'IBM Plex Mono',
-            fontSize: '9px',
-            background: 'transparent',
-            border: '1px solid var(--border-bright)',
-            color: 'var(--text-secondary)',
-            cursor: 'pointer',
-            letterSpacing: '2px'
-          }}
-        >
-          ← BACK TO CLIENTS
-        </button>
-      </div>
-    )
-  }
+        {/* SCENARIO METRICS */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', borderBottom: '1px solid var(--border)' }}>
+          {scenarios.map((s, i) => (
+            <div key={s.label} style={{
+              padding: '10px',
+              borderRight: '1px solid var(--border)',
+              background: i === activeScenario ? 'var(--orange-glow)' : 'transparent'
+            }}>
+              <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: '4px' }}>{s.label}</div>
+              <div style={{ fontSize: '18px', fontWeight: 700, color: s.color }}>{s.value}</div>
+              <div style={{ fontSize: '9px', color: 'var(--text-secondary)', marginTop: '2px' }}>{s.return} avg return</div>
+            </div>
+          ))}
+        </div>
 
-  return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: '220px 1fr 280px',
-      height: '100%',
-      overflow: 'hidden'
-    }}>
-      <LeftPanel />
-      <CenterPanel />
+        {/* WEALTH PROJECTION CHART */}
+        <div style={{ padding: '10px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>
+            WEALTH PROJECTION · {client.name.toUpperCase()} · 10-YEAR
+          </div>
+          <div style={{ height: '220px', position: 'relative' }}>
+            <canvas ref={chartRef} />
+          </div>
+          <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
+            {scenarios.map(s => (
+              <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '9px', color: 'var(--text-secondary)' }}>
+                <div style={{ width: '8px', height: '3px', background: s.color, borderRadius: '1px' }} />
+                {s.label}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* INCOME CHART */}
+        <div style={{ padding: '10px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>
+            PROJECTED RETIREMENT INCOME · 2031-2040
+          </div>
+          <div style={{ height: '180px', position: 'relative' }}>
+            <canvas ref={incomeRef} />
+          </div>
+          <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
+            {[{ color: '#ff6600', label: 'Portfolio Withdrawals' }, { color: '#00cc44', label: 'Social Security' }].map(l => (
+              <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '9px', color: 'var(--text-secondary)' }}>
+                <div style={{ width: '8px', height: '3px', background: l.color, borderRadius: '1px' }} />
+                {l.label}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ASSUMPTIONS */}
+        <div style={{ padding: '10px' }}>
+          <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '8px' }}>
+            PROJECTION ASSUMPTIONS
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+            {assumptions.map(a => (
+              <div key={a.label} style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                padding: '5px 8px',
+                borderBottom: '1px solid var(--border)',
+                borderRight: '1px solid var(--border)'
+              }}>
+                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{a.label}</span>
+                <span style={{ fontSize: '9px', fontWeight: 600, color: 'var(--text-primary)' }}>{a.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+      </div>
       <RightPanel />
     </div>
   )

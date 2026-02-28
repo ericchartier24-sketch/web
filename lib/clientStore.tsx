@@ -124,9 +124,9 @@ type ClientContextType = {
 }
 
 const ClientContext = createContext<ClientContextType>({
-  clients: [],
+  clients: defaultClients,
   addClient: () => {},
-  getClient: () => undefined,
+  getClient: (id: string) => defaultClients.find(c => c.id === id),
 })
 
 export function ClientProvider({ children }: { children: ReactNode }) {

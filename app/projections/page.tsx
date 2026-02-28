@@ -1,187 +1,176 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
-import LeftPanel from '@/components/panels/LeftPanel'
-import RightPanel from '@/components/panels/RightPanel'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useClients, Client } from '@/lib/clientStore'
 
-const scenarios = [
-  { label: 'Conservative', return: '4.2%', value: '$5.1M', color: 'var(--cyan)' },
-  { label: 'Moderate', return: '6.8%', value: '$6.8M', color: 'var(--orange)' },
-  { label: 'Aggressive', return: '9.4%', value: '$9.2M', color: 'var(--green)' },
-  { label: 'Stress Test', return: '1.8%', value: '$3.6M', color: 'var(--red)' },
-]
+const emptyForm = {
+  name: '',
+  advisor: '',
+  risk: 50,
+  riskLabel: 'Moderate',
+  netWorth: '',
+  portfolio: '',
+  tags: '',
+}
 
-const assumptions = [
-  { label: 'Starting Portfolio', value: '$2.94M' },
-  { label: 'Annual Contribution', value: '$48,000' },
-  { label: 'Retirement Year', value: '2031' },
-  { label: 'Withdrawal Rate', value: '4.0%' },
-  { label: 'Inflation Rate', value: '2.8%' },
-  { label: 'Tax Rate', value: '32%' },
-  { label: 'Social Security', value: '$42,000/yr' },
-  { label: 'Pension', value: 'None' },
-]
+function goalColor(score: number) {
+  if (score >= 75) return 'var(--green)'
+  if (score >= 55) return 'var(--yellow)'
+  return 'var(--red)'
+}
 
-export default function Projections() {
-  const chartRef = useRef<HTMLCanvasElement>(null)
-  const incomeRef = useRef<HTMLCanvasElement>(null)
-  const [activeScenario, setActiveScenario] = useState(1)
+function statusColor(status: string) {
+  if (status === 'Active') return 'var(--green)'
+  if (status === 'Review') return 'var(--yellow)'
+  return 'var(--red)'
+}
 
-  useEffect(() => {
-    loadCharts()
-  }, [activeScenario])
+export default function ClientManager() {
+  const router = useRouter()
+  const { clients, addClient } = useClients()
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('All')
+  const [showAdd, setShowAdd] = useState(false)
+  const [form, setForm] = useState(emptyForm)
+  const [sortBy, setSortBy] = useState('name')
 
-  async function loadCharts() {
-    // @ts-ignore
-    if (typeof window !== 'undefined' && !window.Chart) {
-      await new Promise<void>((resolve) => {
-        const script = document.createElement('script')
-        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js'
-        script.onload = () => resolve()
-        document.head.appendChild(script)
-      })
-    }
-    // @ts-ignore
-    if (window.Chart) {
-      drawWealthChart()
-      drawIncomeChart()
-    }
-  }
+  const filters = ['All', 'Active', 'Review', 'Inactive']
 
-  function drawWealthChart() {
-    const ctx = chartRef.current?.getContext('2d')
-    if (!ctx) return
-    // @ts-ignore
-    const existing = window.Chart.getChart(chartRef.current)
-    if (existing) existing.destroy()
-
-    const years = ['2025','2026','2027','2028','2029','2030','2031','2032','2033','2034','2035']
-    const datasets = [
-      { data: [2940,3120,3310,3510,3720,3940,4170,4420,4680,4960,5240], color: 'var(--cyan)', label: 'Conservative' },
-      { data: [2940,3180,3440,3720,4020,4350,4710,5100,5530,5990,6820], color: '#ff6600', label: 'Moderate' },
-      { data: [2940,3260,3620,4020,4470,4970,5530,6160,6870,7670,8580], color: 'var(--green)', label: 'Aggressive' },
-      { data: [2940,3010,3050,3080,3040,3010,3060,3110,3200,3320,3480], color: 'var(--red)', label: 'Stress' },
-    ]
-
-    // @ts-ignore
-    new window.Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: years,
-        datasets: datasets.map((d, i) => ({
-          label: d.label,
-          data: d.data,
-          borderColor: d.color,
-          backgroundColor: i === activeScenario ? 'rgba(255,102,0,0.06)' : 'transparent',
-          borderWidth: i === activeScenario ? 2 : 1,
-          pointRadius: i === activeScenario ? 3 : 0,
-          tension: 0.4,
-          fill: i === activeScenario
-        }))
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#111',
-            borderColor: '#ff6600',
-            borderWidth: 1,
-            titleColor: '#ff6600',
-            bodyColor: '#e8e8e8',
-            titleFont: { family: 'IBM Plex Mono', size: 10 },
-            bodyFont: { family: 'IBM Plex Mono', size: 10 },
-            callbacks: { label: (ctx: any) => ` $${(ctx.raw/1000).toFixed(2)}M` }
-          }
-        },
-        scales: {
-          x: { grid: { color: '#1a1a1a' }, ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 } } },
-          y: {
-            grid: { color: '#1a1a1a' },
-            ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 }, callback: (v: any) => `$${(v/1000).toFixed(1)}M` }
-          }
-        }
-      }
+  const filtered = clients
+    .filter(c => {
+      const matchSearch =
+        c.name.toLowerCase().includes(search.toLowerCase()) ||
+        c.id.toLowerCase().includes(search.toLowerCase()) ||
+        c.tags.some(t => t.toLowerCase().includes(search.toLowerCase()))
+      const matchFilter = filter === 'All' || c.status === filter
+      return matchSearch && matchFilter
     })
-  }
-
-  function drawIncomeChart() {
-    const ctx = incomeRef.current?.getContext('2d')
-    if (!ctx) return
-    // @ts-ignore
-    const existing = window.Chart.getChart(incomeRef.current)
-    if (existing) existing.destroy()
-
-    // @ts-ignore
-    new window.Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: ['2031','2032','2033','2034','2035','2036','2037','2038','2039','2040'],
-        datasets: [
-          {
-            label: 'Portfolio Income',
-            data: [142,138,134,130,126,122,118,114,110,106],
-            backgroundColor: 'rgba(255,102,0,0.7)',
-            borderColor: '#ff6600',
-            borderWidth: 1
-          },
-          {
-            label: 'Social Security',
-            data: [42,43,44,45,46,47,48,49,50,51],
-            backgroundColor: 'rgba(0,204,68,0.7)',
-            borderColor: '#00cc44',
-            borderWidth: 1
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#111',
-            borderColor: '#ff6600',
-            borderWidth: 1,
-            titleColor: '#ff6600',
-            bodyColor: '#e8e8e8',
-            titleFont: { family: 'IBM Plex Mono', size: 10 },
-            bodyFont: { family: 'IBM Plex Mono', size: 10 },
-            callbacks: { label: (ctx: any) => ` $${ctx.raw}K/yr` }
-          }
-        },
-        scales: {
-          x: { stacked: true, grid: { color: '#1a1a1a' }, ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 } } },
-          y: { stacked: true, grid: { color: '#1a1a1a' }, ticks: { color: '#555', font: { family: 'IBM Plex Mono', size: 9 }, callback: (v: any) => `$${v}K` } }
-        }
-      }
+    .sort((a, b) => {
+      if (sortBy === 'name') return a.name.localeCompare(b.name)
+      if (sortBy === 'goalScore') return b.goalScore - a.goalScore
+      if (sortBy === 'netWorth') return b.netWorth.localeCompare(a.netWorth)
+      return 0
     })
+
+  function handleAddClient() {
+    if (!form.name) return
+    const newClient: Client = {
+      id: 'CLT-' + Math.floor(1000 + Math.random() * 9000),
+      name: form.name,
+      advisor: form.advisor || 'Unassigned',
+      status: 'Active',
+      risk: form.risk,
+      riskLabel: form.riskLabel,
+      netWorth: form.netWorth || '$0',
+      portfolio: form.portfolio || '$0',
+      ytd: '0.0%',
+      ytdUp: true,
+      goalScore: 0,
+      lastReview: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      tags: form.tags ? form.tags.split(',').map((t: string) => t.trim()) : [],
+      hasData: false,
+    }
+    addClient(newClient)
+    setForm(emptyForm)
+    setShowAdd(false)
   }
+
+  const activeCount = clients.filter(c => c.status === 'Active').length
+  const reviewCount = clients.filter(c => c.status === 'Review').length
+  const avgGoalScore = clients.length > 0
+    ? Math.round(clients.reduce((s, c) => s + c.goalScore, 0) / clients.length)
+    : 0
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr 280px', height: '100%', overflow: 'hidden' }}>
-      <LeftPanel />
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', background: 'var(--bg-primary)' }}>
 
-      {/* CENTER */}
-      <div style={{ borderRight: '1px solid var(--border)', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+      {/* FIRM METRICS */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+        {[
+          { label: 'Total AUM', value: '$28.4M', color: 'var(--green)' },
+          { label: 'Total Clients', value: clients.length.toString(), color: 'var(--text-primary)' },
+          { label: 'Active', value: activeCount.toString(), color: 'var(--green)' },
+          { label: 'Needs Review', value: reviewCount.toString(), color: 'var(--yellow)' },
+          { label: 'Avg Goal Score', value: avgGoalScore + '%', color: goalColor(avgGoalScore) },
+        ].map(m => (
+          <div key={m.label} style={{ padding: '12px 16px', borderRight: '1px solid var(--border)', background: 'var(--bg-panel2)' }}>
+            <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '4px' }}>{m.label}</div>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: m.color }}>{m.value}</div>
+          </div>
+        ))}
+      </div>
 
-        {/* SCENARIO SELECTOR */}
-        <div style={{ padding: '10px', borderBottom: '1px solid var(--border)', display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <span style={{ fontSize: '9px', color: 'var(--text-dim)', letterSpacing: '2px', marginRight: '4px' }}>SCENARIO</span>
-          {scenarios.map((s, i) => (
+      {/* SEARCH & CONTROLS */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        padding: '8px 12px',
+        borderBottom: '1px solid var(--border)',
+        background: 'var(--bg-panel)',
+        flexShrink: 0
+      }}>
+        <div style={{ position: 'relative', flex: 1, maxWidth: '380px' }}>
+          <span style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)', fontSize: '11px' }}>⌕</span>
+          <input
+            type="text"
+            placeholder="Search clients, IDs, tags..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{
+              width: '100%',
+              background: 'var(--bg-primary)',
+              border: '1px solid var(--border-bright)',
+              color: 'var(--text-primary)',
+              fontFamily: 'IBM Plex Mono',
+              fontSize: '10px',
+              padding: '6px 8px 6px 24px',
+              outline: 'none',
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '4px' }}>
+          {filters.map(f => (
             <div
-              key={s.label}
-              onClick={() => setActiveScenario(i)}
+              key={f}
+              onClick={() => setFilter(f)}
               style={{
-                padding: '4px 12px',
+                padding: '4px 10px',
                 fontSize: '9px',
                 fontFamily: 'IBM Plex Mono',
-                border: `1px solid ${i === activeScenario ? s.color : 'var(--border-bright)'}`,
-                color: i === activeScenario ? s.color : 'var(--text-secondary)',
-                background: i === activeScenario ? 'rgba(255,102,0,0.08)' : 'transparent',
+                border: `1px solid ${filter === f ? 'var(--orange)' : 'var(--border-bright)'}`,
+                color: filter === f ? 'var(--orange)' : 'var(--text-secondary)',
+                background: filter === f ? 'var(--orange-glow)' : 'transparent',
                 cursor: 'pointer',
                 letterSpacing: '1px',
                 textTransform: 'uppercase'
+              }}
+            >
+              {f}
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', gap: '4px', marginLeft: '8px' }}>
+          <span style={{ fontSize: '9px', color: 'var(--text-dim)', alignSelf: 'center', letterSpacing: '1px' }}>SORT</span>
+          {[
+            { key: 'name', label: 'Name' },
+            { key: 'goalScore', label: 'Goal %' },
+            { key: 'netWorth', label: 'AUM' }
+          ].map(s => (
+            <div
+              key={s.key}
+              onClick={() => setSortBy(s.key)}
+              style={{
+                padding: '4px 10px',
+                fontSize: '9px',
+                fontFamily: 'IBM Plex Mono',
+                border: `1px solid ${sortBy === s.key ? 'var(--cyan)' : 'var(--border-bright)'}`,
+                color: sortBy === s.key ? 'var(--cyan)' : 'var(--text-secondary)',
+                background: sortBy === s.key ? 'rgba(0,170,204,0.08)' : 'transparent',
+                cursor: 'pointer',
+                letterSpacing: '1px'
               }}
             >
               {s.label}
@@ -189,80 +178,279 @@ export default function Projections() {
           ))}
         </div>
 
-        {/* SCENARIO METRICS */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', borderBottom: '1px solid var(--border)' }}>
-          {scenarios.map((s, i) => (
-            <div key={s.label} style={{
-              padding: '10px',
-              borderRight: '1px solid var(--border)',
-              background: i === activeScenario ? 'var(--orange-glow)' : 'transparent'
-            }}>
-              <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: '4px' }}>{s.label}</div>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: s.color }}>{s.value}</div>
-              <div style={{ fontSize: '9px', color: 'var(--text-secondary)', marginTop: '2px' }}>{s.return} avg return</div>
-            </div>
-          ))}
-        </div>
-
-        {/* WEALTH PROJECTION CHART */}
-        <div style={{ padding: '10px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>
-            WEALTH PROJECTION · ALL SCENARIOS · 10-YEAR
-          </div>
-          <div style={{ height: '220px', position: 'relative' }}>
-            <canvas ref={chartRef} />
-          </div>
-          <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
-            {scenarios.map(s => (
-              <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '9px', color: 'var(--text-secondary)' }}>
-                <div style={{ width: '8px', height: '3px', background: s.color, borderRadius: '1px' }} />
-                {s.label}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* RETIREMENT INCOME CHART */}
-        <div style={{ padding: '10px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>
-            PROJECTED RETIREMENT INCOME · 2031–2040
-          </div>
-          <div style={{ height: '180px', position: 'relative' }}>
-            <canvas ref={incomeRef} />
-          </div>
-          <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
-            {[{ color: '#ff6600', label: 'Portfolio Withdrawals' }, { color: '#00cc44', label: 'Social Security' }].map(l => (
-              <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '9px', color: 'var(--text-secondary)' }}>
-                <div style={{ width: '8px', height: '3px', background: l.color, borderRadius: '1px' }} />
-                {l.label}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ASSUMPTIONS */}
-        <div style={{ padding: '10px' }}>
-          <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '8px' }}>
-            PROJECTION ASSUMPTIONS
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0' }}>
-            {assumptions.map(a => (
-              <div key={a.label} style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                padding: '5px 8px',
-                borderBottom: '1px solid var(--border)',
-                borderRight: '1px solid var(--border)'
-              }}>
-                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{a.label}</span>
-                <span style={{ fontSize: '9px', fontWeight: 600, color: 'var(--text-primary)' }}>{a.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <button
+          onClick={() => setShowAdd(true)}
+          style={{
+            marginLeft: 'auto',
+            padding: '6px 16px',
+            fontSize: '10px',
+            fontFamily: 'IBM Plex Mono',
+            background: 'var(--orange)',
+            border: 'none',
+            color: '#000',
+            cursor: 'pointer',
+            fontWeight: 700,
+            letterSpacing: '2px'
+          }}
+        >
+          + ADD CLIENT
+        </button>
       </div>
 
-      <RightPanel />
+      {/* TABLE HEADER */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: '90px 1fr 100px 80px 100px 100px 80px 100px 120px 80px',
+        padding: '6px 12px',
+        borderBottom: '1px solid var(--border-bright)',
+        background: 'var(--bg-panel2)',
+        flexShrink: 0
+      }}>
+        {['ID', 'CLIENT NAME', 'STATUS', 'RISK', 'NET WORTH', 'PORTFOLIO', 'YTD', 'GOAL SCORE', 'LAST REVIEW', 'ACTION'].map(h => (
+          <span key={h} style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '1.5px', fontWeight: 700 }}>{h}</span>
+        ))}
+      </div>
+
+      {/* CLIENT ROWS */}
+      <div style={{ flex: 1, overflowY: 'auto' }}>
+        {filtered.length === 0 && (
+          <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>
+            NO CLIENTS FOUND
+          </div>
+        )}
+        {filtered.map((client, i) => (
+          <div
+            key={client.id}
+            onClick={() => router.push(`/client/${client.id}`)}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '90px 1fr 100px 80px 100px 100px 80px 100px 120px 80px',
+              padding: '10px 12px',
+              borderBottom: '1px solid var(--border)',
+              alignItems: 'center',
+              background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)',
+              transition: 'background 0.1s',
+              cursor: 'pointer'
+            }}
+            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'var(--orange-glow)'}
+            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)'}
+          >
+            <span style={{ fontSize: '9px', color: 'var(--cyan)', fontWeight: 700 }}>{client.id}</span>
+
+            <div>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{client.name}</div>
+              <div style={{ display: 'flex', gap: '4px', marginTop: '3px', flexWrap: 'wrap' }}>
+                {client.tags.map(tag => (
+                  <span key={tag} style={{
+                    padding: '1px 5px',
+                    fontSize: '7px',
+                    border: '1px solid var(--border-bright)',
+                    color: 'var(--text-dim)',
+                    letterSpacing: '0.5px'
+                  }}>{tag}</span>
+                ))}
+                {!client.hasData && (
+                  <span style={{
+                    padding: '1px 5px',
+                    fontSize: '7px',
+                    border: '1px solid var(--orange)',
+                    color: 'var(--orange)',
+                    letterSpacing: '0.5px'
+                  }}>NEW</span>
+                )}
+              </div>
+            </div>
+
+            <span style={{
+              fontSize: '8px',
+              fontWeight: 700,
+              color: statusColor(client.status),
+              letterSpacing: '1px',
+              border: `1px solid ${statusColor(client.status)}`,
+              padding: '2px 6px',
+              width: 'fit-content'
+            }}>{client.status}</span>
+
+            <div>
+              <div style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{client.riskLabel}</div>
+              <div style={{ height: '3px', background: 'var(--border-bright)', borderRadius: '1px', marginTop: '3px', overflow: 'hidden', width: '50px' }}>
+                <div style={{
+                  width: client.risk + '%',
+                  height: '100%',
+                  background: 'linear-gradient(90deg, var(--green), var(--yellow), var(--red))',
+                  borderRadius: '1px'
+                }} />
+              </div>
+            </div>
+
+            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-primary)' }}>{client.netWorth}</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{client.portfolio}</span>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: client.ytdUp ? 'var(--green)' : 'var(--red)' }}>{client.ytd}</span>
+
+            <div>
+              {client.hasData ? (
+                <>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: goalColor(client.goalScore) }}>{client.goalScore}%</span>
+                  <div style={{ height: '3px', background: 'var(--border-bright)', borderRadius: '1px', marginTop: '3px', overflow: 'hidden', width: '60px' }}>
+                    <div style={{
+                      width: client.goalScore + '%',
+                      height: '100%',
+                      background: goalColor(client.goalScore),
+                      borderRadius: '1px'
+                    }} />
+                  </div>
+                </>
+              ) : (
+                <span style={{ fontSize: '9px', color: 'var(--text-dim)', letterSpacing: '1px' }}>NO DATA</span>
+              )}
+            </div>
+
+            <span style={{ fontSize: '9px', color: 'var(--text-dim)' }}>{client.lastReview}</span>
+
+            <button
+              onClick={e => {
+                e.stopPropagation()
+                router.push(`/client/${client.id}`)
+              }}
+              style={{
+                padding: '4px 10px',
+                fontSize: '8px',
+                fontFamily: 'IBM Plex Mono',
+                background: 'var(--orange)',
+                border: 'none',
+                color: '#000',
+                cursor: 'pointer',
+                fontWeight: 700,
+                letterSpacing: '1px'
+              }}
+            >
+              OPEN →
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* ADD CLIENT MODAL */}
+      {showAdd && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.85)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000
+        }}>
+          <div style={{
+            background: 'var(--bg-panel)',
+            border: '1px solid var(--orange)',
+            width: '480px',
+          }}>
+            <div style={{
+              padding: '12px 16px',
+              borderBottom: '1px solid var(--border)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: 'var(--bg-panel2)'
+            }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>+ NEW CLIENT</span>
+              <span onClick={() => setShowAdd(false)} style={{ fontSize: '14px', color: 'var(--text-dim)', cursor: 'pointer' }}>✕</span>
+            </div>
+
+            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {[
+                { label: 'CLIENT NAME *', key: 'name', placeholder: 'e.g. John & Jane Smith' },
+                { label: 'ADVISOR', key: 'advisor', placeholder: 'e.g. T. Morgan' },
+                { label: 'NET WORTH', key: 'netWorth', placeholder: 'e.g. $1.2M' },
+                { label: 'PORTFOLIO VALUE', key: 'portfolio', placeholder: 'e.g. $800K' },
+                { label: 'TAGS (comma separated)', key: 'tags', placeholder: 'e.g. Retirement, Estate, Tax' },
+              ].map(field => (
+                <div key={field.key}>
+                  <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '4px' }}>{field.label}</div>
+                  <input
+                    type="text"
+                    placeholder={field.placeholder}
+                    value={(form as any)[field.key]}
+                    onChange={e => setForm(prev => ({ ...prev, [field.key]: e.target.value }))}
+                    style={{
+                      width: '100%',
+                      background: 'var(--bg-primary)',
+                      border: '1px solid var(--border-bright)',
+                      color: 'var(--text-primary)',
+                      fontFamily: 'IBM Plex Mono',
+                      fontSize: '11px',
+                      padding: '8px 10px',
+                      outline: 'none'
+                    }}
+                    onFocus={e => (e.target as HTMLElement).style.borderColor = 'var(--orange)'}
+                    onBlur={e => (e.target as HTMLElement).style.borderColor = 'var(--border-bright)'}
+                  />
+                </div>
+              ))}
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                  <span style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px' }}>RISK TOLERANCE</span>
+                  <span style={{ fontSize: '9px', color: 'var(--orange)', fontWeight: 700 }}>{form.risk}/100 · {form.riskLabel}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={form.risk}
+                  onChange={e => {
+                    const v = parseInt(e.target.value)
+                    const label = v < 30 ? 'Conservative' : v < 50 ? 'Mod-Conservative' : v < 70 ? 'Moderate' : v < 85 ? 'Mod-Aggressive' : 'Aggressive'
+                    setForm(prev => ({ ...prev, risk: v, riskLabel: label }))
+                  }}
+                  style={{ width: '100%', accentColor: '#ff6600' }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
+                  <span style={{ fontSize: '8px', color: 'var(--green)' }}>Conservative</span>
+                  <span style={{ fontSize: '8px', color: 'var(--red)' }}>Aggressive</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                <button
+                  onClick={() => setShowAdd(false)}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    fontSize: '10px',
+                    fontFamily: 'IBM Plex Mono',
+                    background: 'transparent',
+                    border: '1px solid var(--border-bright)',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    letterSpacing: '1px'
+                  }}
+                >
+                  CANCEL
+                </button>
+                <button
+                  onClick={handleAddClient}
+                  style={{
+                    flex: 2,
+                    padding: '10px',
+                    fontSize: '10px',
+                    fontFamily: 'IBM Plex Mono',
+                    background: 'var(--orange)',
+                    border: 'none',
+                    color: '#000',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    letterSpacing: '2px'
+                  }}
+                >
+                  + CREATE CLIENT
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
