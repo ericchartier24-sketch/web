@@ -1,144 +1,154 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
-import { useClients } from '@/lib/clientStore'
+import { useClients, PolicyItem } from '@/lib/clientStore'
 
-const policies = [
-  {
-    id: 1,
-    type: 'Life Insurance',
-    icon: '🛡',
-    carrier: 'Northwestern Mutual',
-    policyNum: 'NM-4821-L',
-    coverage: '$2,000,000',
-    premium: '$4,200/yr',
-    status: 'ACTIVE',
-    statusColor: 'var(--green)',
-    expiry: 'Term to 2038',
-    score: 68,
-    gap: '$800,000',
-    details: [
-      { label: 'Policy Type', value: '20-Year Term' },
-      { label: 'Face Value', value: '$2,000,000' },
-      { label: 'Annual Premium', value: '$4,200' },
-      { label: 'Insured', value: 'Robert Chen' },
-      { label: 'Beneficiary', value: 'Sarah Chen' },
-      { label: 'Issue Date', value: 'Mar 2018' },
-      { label: 'Expiry', value: 'Mar 2038' },
-      { label: 'Cash Value', value: 'None (Term)' },
-    ],
-    recommendations: [
-      'Coverage gap of $800K identified vs estate planning needs',
-      'Consider adding $1M term policy to close gap before 2027',
-      'Evaluate permanent life insurance for estate tax liquidity needs',
-    ]
-  },
-  {
-    id: 2,
-    type: 'Disability',
-    icon: '💼',
-    carrier: 'Guardian Life',
-    policyNum: 'GL-4821-D',
-    coverage: '$12,000/mo',
-    premium: '$3,800/yr',
-    status: 'ACTIVE',
-    statusColor: 'var(--green)',
-    expiry: 'To Age 65',
-    score: 82,
-    gap: 'None',
-    details: [
-      { label: 'Policy Type', value: 'Own-Occupation' },
-      { label: 'Monthly Benefit', value: '$12,000' },
-      { label: 'Annual Premium', value: '$3,800' },
-      { label: 'Insured', value: 'Robert Chen' },
-      { label: 'Elimination Period', value: '90 Days' },
-      { label: 'Benefit Period', value: 'To Age 65' },
-      { label: 'COLA Rider', value: '3% Annual' },
-      { label: 'Coverage Ratio', value: '78% of income' },
-    ],
-    recommendations: [
-      'Coverage is adequate at 78% of current income',
-      'Consider adding Sarah to disability coverage — currently uninsured',
-      'Review COLA rider adequacy against current inflation rate of 2.8%',
-    ]
-  },
-  {
-    id: 3,
-    type: 'Long-Term Care',
-    icon: '🏥',
-    carrier: 'Not Insured',
-    policyNum: 'N/A',
-    coverage: '$0',
-    premium: '$0/yr',
-    status: 'NOT COVERED',
-    statusColor: 'var(--red)',
-    expiry: 'N/A',
-    score: 20,
-    gap: '$400,000',
-    details: [
-      { label: 'Policy Type', value: 'None' },
-      { label: 'Coverage', value: '$0' },
-      { label: 'Est. LTC Need', value: '$400,000' },
-      { label: 'Avg LTC Cost', value: '$108,000/yr' },
-      { label: 'Avg Duration', value: '3.7 Years' },
-      { label: 'Self-Insurance', value: 'Possible' },
-      { label: 'Risk Level', value: 'HIGH' },
-      { label: 'Recommended By', value: 'Age 60' },
-    ],
-    recommendations: [
-      'Critical gap — no LTC coverage exposes $400K+ in portfolio risk',
-      'Recommend hybrid life/LTC policy for most cost-effective solution',
-      'Quote from multiple carriers — premiums increase significantly after 60',
-    ]
-  },
-  {
-    id: 4,
-    type: 'Property',
-    icon: '🏠',
-    carrier: 'Chubb Insurance',
-    policyNum: 'CH-4821-P',
-    coverage: '$3,200,000',
-    premium: '$6,800/yr',
-    status: 'ACTIVE',
-    statusColor: 'var(--green)',
-    expiry: 'Dec 2026',
-    score: 88,
-    gap: 'None',
-    details: [
-      { label: 'Home Coverage', value: '$1,800,000' },
-      { label: 'Auto Coverage', value: '$500,000' },
-      { label: 'Umbrella', value: '$1,000,000' },
-      { label: 'Annual Premium', value: '$6,800' },
-      { label: 'Deductible', value: '$2,500' },
-      { label: 'Renewal Date', value: 'Dec 2026' },
-      { label: 'Claims History', value: 'None (5yr)' },
-      { label: 'Discount Applied', value: 'Multi-policy' },
-    ],
-    recommendations: [
-      'Coverage is strong — consider increasing umbrella to $2M given net worth',
-      'Review auto coverage limits annually as vehicle values change',
-      'Jewelry and art rider may be needed for personal property items',
-    ]
-  },
-]
+function parseVal(str: string): number {
+  if (!str) return 0
+  const clean = str.replace('$', '').trim()
+  if (clean.endsWith('M')) return parseFloat(clean) * 1000000
+  if (clean.endsWith('K')) return parseFloat(clean) * 1000
+  return parseFloat(clean) || 0
+}
 
-function scoreColor(score) {
+function fmt(v: number): string {
+  if (v >= 1000000) return '$' + (v / 1000000).toFixed(1) + 'M'
+  if (v >= 1000) return '$' + Math.round(v / 1000) + 'K'
+  return '$' + v.toLocaleString()
+}
+
+function scoreColor(score: number) {
   if (score >= 80) return 'var(--green)'
   if (score >= 60) return 'var(--yellow)'
   return 'var(--red)'
 }
 
+function makePolicyDefaults(scale: number, firstName: string, clientId: string): PolicyItem[] {
+  const idNum = clientId.split('-')[1] || '0000'
+  return [
+    { id: 1, type: 'Life Insurance', icon: '🛡', carrier: 'Northwestern Mutual', policyNum: 'NM-' + idNum + '-L', coverageAmount: Math.round(2000000 * scale), annualPremium: Math.round(4200 * scale), status: 'ACTIVE', expiry: 'Term to 2038', score: 68 },
+    { id: 2, type: 'Disability', icon: '💼', carrier: 'Guardian Life', policyNum: 'GL-' + idNum + '-D', coverageAmount: Math.round(12000 * scale) * 12, annualPremium: Math.round(3800 * scale), status: 'ACTIVE', expiry: 'To Age 65', score: 82 },
+    { id: 3, type: 'Long-Term Care', icon: '🏥', carrier: 'Not Insured', policyNum: 'N/A', coverageAmount: 0, annualPremium: 0, status: 'NOT COVERED', expiry: 'N/A', score: 20 },
+    { id: 4, type: 'Property & Umbrella', icon: '🏠', carrier: 'Chubb Insurance', policyNum: 'CH-' + idNum + '-P', coverageAmount: Math.round(3300000 * scale), annualPremium: Math.round(6800 * scale), status: 'ACTIVE', expiry: 'Dec 2026', score: 88 },
+  ]
+}
+
+function getPolicyDetails(p: PolicyItem): { label: string; value: string }[] {
+  return [
+    { label: 'Policy Type', value: p.type },
+    { label: 'Carrier', value: p.carrier },
+    { label: 'Policy Number', value: p.policyNum },
+    { label: 'Coverage Amount', value: p.coverageAmount > 0 ? fmt(p.coverageAmount) : 'None' },
+    { label: 'Annual Premium', value: p.annualPremium > 0 ? '$' + p.annualPremium.toLocaleString() : '$0' },
+    { label: 'Status', value: p.status },
+    { label: 'Expiry / End Date', value: p.expiry },
+    { label: 'Coverage Score', value: p.score + '/100' },
+  ]
+}
+
+function getPolicyRecs(p: PolicyItem): string[] {
+  const cov = p.coverageAmount > 0 ? fmt(p.coverageAmount) : 'no coverage'
+  if (p.score < 50) return [
+    `${p.type} has significant gaps — immediate review required`,
+    `Coverage of ${cov} is insufficient — consider increasing limits`,
+    'Schedule comprehensive insurance audit with your advisor',
+  ]
+  if (p.score < 75) return [
+    `${p.type} is adequate but has room for improvement`,
+    `Review ${cov} coverage against current asset values annually`,
+    'Consider inflation adjustments to policy limits',
+  ]
+  return [
+    `${p.type} coverage at ${cov} is strong`,
+    'Review annually and after major life events (marriage, property purchase)',
+    'Consider bundling with other policies for premium discounts',
+  ]
+}
+
+const POLICY_TYPES = ['Life Insurance', 'Disability', 'Long-Term Care', 'Property & Umbrella', 'Health', 'Auto', 'Umbrella', 'Business', 'Other']
+const POLICY_STATUSES = ['ACTIVE', 'PENDING', 'NOT COVERED', 'LAPSED', 'REVIEW']
+const POLICY_ICONS = ['🛡', '💼', '🏥', '🏠', '🚗', '☂️', '💊', '🏢', '⭐']
+
+const blankForm: Omit<PolicyItem, 'id'> = {
+  type: 'Life Insurance', icon: '🛡', carrier: '', policyNum: '',
+  coverageAmount: 0, annualPremium: 0, status: 'ACTIVE', expiry: '', score: 70
+}
+
+const inputStyle: React.CSSProperties = {
+  width: '100%', background: 'var(--bg-primary)', border: '1px solid var(--border-bright)',
+  color: 'var(--text-primary)', fontFamily: 'IBM Plex Mono', fontSize: '11px',
+  padding: '8px 10px', outline: 'none', boxSizing: 'border-box'
+}
+const selectStyle: React.CSSProperties = { ...inputStyle, cursor: 'pointer' }
+
 export default function ClientInsurance() {
   const { id } = useParams()
-  const { getClient } = useClients()
+  const { getClient, updateClient } = useClients()
   const client = getClient(id as string)
   const [activePolicy, setActivePolicy] = useState(0)
-  const policy = policies[activePolicy]
+  const [modal, setModal] = useState<null | 'add' | 'edit'>(null)
+  const [form, setForm] = useState<Omit<PolicyItem, 'id'>>(blankForm)
+
+  const netWorthVal = parseVal(client?.netWorth || '$4.28M')
+  const scale = netWorthVal / 4280000
+  const firstName = (client?.name || '').split(/[\s&]+/)[0] || 'Client'
+
+  const [policies, setPolicies] = useState<PolicyItem[]>(() =>
+    client?.policies !== undefined ? client.policies : makePolicyDefaults(scale, firstName, client?.id || '')
+  )
+
+  useEffect(() => {
+    const s = parseVal(client?.netWorth || '$4.28M') / 4280000
+    const fn = (client?.name || '').split(/[\s&]+/)[0] || 'Client'
+    setPolicies(client?.policies !== undefined ? client.policies : makePolicyDefaults(s, fn, client?.id || ''))
+    setActivePolicy(0)
+    setModal(null)
+  }, [client?.id])
+
+  function savePolicies(updated: PolicyItem[]) {
+    setPolicies(updated)
+    updateClient(id as string, { policies: updated })
+  }
+
+  function openAdd() {
+    setForm({ ...blankForm })
+    setModal('add')
+  }
+
+  function openEdit() {
+    const p = policies[safeIdx]
+    setForm({
+      type: p.type, icon: p.icon, carrier: p.carrier, policyNum: p.policyNum,
+      coverageAmount: p.coverageAmount, annualPremium: p.annualPremium,
+      status: p.status, expiry: p.expiry, score: p.score
+    })
+    setModal('edit')
+  }
+
+  function savePolicy() {
+    if (!form.carrier.trim() && !form.type) return
+    let newPolicies: PolicyItem[]
+    if (modal === 'add') {
+      newPolicies = [...policies, { ...form, id: Date.now() }]
+      setActivePolicy(newPolicies.length - 1)
+    } else {
+      const pId = policies[safeIdx].id
+      newPolicies = policies.map(p => p.id === pId ? { ...p, ...form } : p)
+    }
+    savePolicies(newPolicies)
+    setModal(null)
+  }
+
+  function deletePolicy(policyId: number) {
+    const newPolicies = policies.filter(p => p.id !== policyId)
+    setActivePolicy(prev => Math.min(prev, Math.max(0, newPolicies.length - 1)))
+    savePolicies(newPolicies)
+    setModal(null)
+  }
 
   if (!client) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
   )
-
   if (!client.hasData) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
       <div style={{ fontSize: '32px' }}>🛡</div>
@@ -147,23 +157,52 @@ export default function ClientInsurance() {
     </div>
   )
 
-  const totalCoverage = '$5.2M'
-  const totalPremiums = '$14,800'
-  const overallScore = Math.round(policies.reduce((s, p) => s + p.score, 0) / policies.length)
+  const safeIdx = Math.min(activePolicy, Math.max(0, policies.length - 1))
+  const policy = policies[safeIdx]
+
+  const totalCoverageVal = policies.reduce((s, p) => s + p.coverageAmount, 0)
+  const totalPremiumVal = policies.reduce((s, p) => s + p.annualPremium, 0)
+  const activeCount = policies.filter(p => p.status === 'ACTIVE').length
+  const overallScore = policies.length ? Math.round(policies.reduce((s, p) => s + p.score, 0) / policies.length) : 0
+
+  if (policies.length === 0) {
+    return (
+      <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg-panel2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{client.name}</div>
+            <div style={{ fontSize: '9px', color: 'var(--text-dim)', marginTop: '2px', letterSpacing: '1px' }}>{client.id} · INSURANCE REVIEW · NO POLICIES</div>
+          </div>
+          <button onClick={openAdd} style={{ padding: '6px 16px', fontSize: '9px', fontFamily: 'IBM Plex Mono', background: 'var(--orange)', border: 'none', color: '#000', cursor: 'pointer', fontWeight: 700, letterSpacing: '2px' }}>+ ADD POLICY</button>
+        </div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+          <div style={{ fontSize: '32px' }}>🛡</div>
+          <div style={{ fontSize: '11px', color: 'var(--text-dim)', letterSpacing: '2px' }}>NO POLICIES — CLICK + ADD POLICY TO GET STARTED</div>
+        </div>
+        {modal && <PolicyModal form={form} setForm={setForm} modal={modal} onSave={savePolicy} onClose={() => setModal(null)} onDelete={() => {}} />}
+      </div>
+    )
+  }
+
+  const details = getPolicyDetails(policy)
+  const recs = getPolicyRecs(policy)
 
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
 
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg-panel2)', flexShrink: 0 }}>
-        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{client.name}</div>
-        <div style={{ fontSize: '9px', color: 'var(--text-dim)', marginTop: '2px', letterSpacing: '1px' }}>{client.id} · INSURANCE REVIEW · {policies.length} POLICIES</div>
+      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg-panel2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+        <div>
+          <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{client.name}</div>
+          <div style={{ fontSize: '9px', color: 'var(--text-dim)', marginTop: '2px', letterSpacing: '1px' }}>{client.id} · INSURANCE REVIEW · {policies.length} POLIC{policies.length !== 1 ? 'IES' : 'Y'}</div>
+        </div>
+        <button onClick={openAdd} style={{ padding: '6px 16px', fontSize: '9px', fontFamily: 'IBM Plex Mono', background: 'var(--orange)', border: 'none', color: '#000', cursor: 'pointer', fontWeight: 700, letterSpacing: '2px' }}>+ ADD POLICY</button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         {[
-          { label: 'Total Coverage', value: totalCoverage, color: 'var(--green)' },
-          { label: 'Annual Premiums', value: totalPremiums, color: 'var(--orange)' },
-          { label: 'Coverage Gap', value: '$800K', color: 'var(--red)' },
+          { label: 'Total Coverage', value: fmt(totalCoverageVal), color: 'var(--green)' },
+          { label: 'Annual Premiums', value: '$' + totalPremiumVal.toLocaleString(), color: 'var(--orange)' },
+          { label: 'Policies Active', value: activeCount + '/' + policies.length, color: activeCount === policies.length ? 'var(--green)' : 'var(--yellow)' },
           { label: 'Overall Score', value: overallScore + '/100', color: scoreColor(overallScore) },
         ].map(m => (
           <div key={m.label} style={{ padding: '12px 16px', borderRight: '1px solid var(--border)', background: 'var(--bg-panel2)' }}>
@@ -173,12 +212,13 @@ export default function ClientInsurance() {
         ))}
       </div>
 
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+      {/* Policy selector tabs */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexShrink: 0, overflowX: 'auto' }}>
         {policies.map((p, i) => (
-          <div key={p.id} onClick={() => setActivePolicy(i)} style={{ flex: 1, padding: '10px 8px', cursor: 'pointer', borderRight: '1px solid var(--border)', borderBottom: i === activePolicy ? '2px solid var(--orange)' : 'none', background: i === activePolicy ? 'var(--orange-glow)' : 'transparent', textAlign: 'center' }}>
+          <div key={p.id} onClick={() => setActivePolicy(i)} style={{ flex: 1, padding: '10px 8px', cursor: 'pointer', borderRight: '1px solid var(--border)', borderBottom: i === safeIdx ? '2px solid var(--orange)' : 'none', background: i === safeIdx ? 'var(--orange-glow)' : 'transparent', textAlign: 'center', minWidth: '80px' }}>
             <div style={{ fontSize: '18px', marginBottom: '4px' }}>{p.icon}</div>
-            <div style={{ fontSize: '8px', color: i === activePolicy ? 'var(--orange)' : 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.5px' }}>{p.type}</div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: p.statusColor, marginTop: '4px' }}>{p.status}</div>
+            <div style={{ fontSize: '8px', color: i === safeIdx ? 'var(--orange)' : 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.5px' }}>{p.type}</div>
+            <div style={{ fontSize: '10px', fontWeight: 700, color: p.status === 'ACTIVE' ? 'var(--green)' : p.status === 'NOT COVERED' ? 'var(--red)' : 'var(--yellow)', marginTop: '4px' }}>{p.status}</div>
             <div style={{ marginTop: '6px', height: '3px', background: 'var(--border-bright)', borderRadius: '2px', overflow: 'hidden', margin: '6px 8px 0' }}>
               <div style={{ width: p.score + '%', height: '100%', background: scoreColor(p.score), borderRadius: '2px' }} />
             </div>
@@ -193,12 +233,15 @@ export default function ClientInsurance() {
 
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-panel)' }}>
             <div>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{policy.carrier}</div>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'IBM Plex Sans' }}>{policy.carrier || policy.type}</div>
               <div style={{ fontSize: '9px', color: 'var(--text-dim)', marginTop: '2px' }}>Policy: {policy.policyNum} · {policy.expiry}</div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--orange)' }}>{policy.coverage}</div>
-              <div style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{policy.premium} premium</div>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--orange)' }}>{policy.coverageAmount > 0 ? fmt(policy.coverageAmount) : 'No Coverage'}</div>
+                <div style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>${policy.annualPremium.toLocaleString()}/yr premium</div>
+              </div>
+              <button onClick={openEdit} style={{ padding: '4px 10px', fontSize: '9px', fontFamily: 'IBM Plex Mono', background: 'transparent', border: '1px solid var(--border-bright)', color: 'var(--text-secondary)', cursor: 'pointer', letterSpacing: '1px' }}>✎ EDIT</button>
             </div>
           </div>
 
@@ -210,9 +253,9 @@ export default function ClientInsurance() {
             <div style={{ height: '12px', background: 'linear-gradient(90deg, var(--red), var(--yellow) 60%, var(--green))', borderRadius: '6px', position: 'relative', marginBottom: '8px' }}>
               <div style={{ position: 'absolute', top: '-4px', left: policy.score + '%', transform: 'translateX(-50%)', width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg-primary)', border: '3px solid ' + scoreColor(policy.score) }} />
             </div>
-            {policy.gap && policy.gap !== 'None' && (
+            {policy.score < 60 && (
               <div style={{ marginTop: '12px', padding: '8px 12px', background: 'rgba(255,34,68,0.08)', border: '1px solid rgba(255,34,68,0.2)', borderLeft: '2px solid var(--red)' }}>
-                <span style={{ fontSize: '9px', color: 'var(--red)', fontWeight: 700 }}>COVERAGE GAP IDENTIFIED: {policy.gap}</span>
+                <span style={{ fontSize: '9px', color: 'var(--red)', fontWeight: 700 }}>COVERAGE NEEDS ATTENTION — Score: {policy.score}/100</span>
               </div>
             )}
           </div>
@@ -220,7 +263,7 @@ export default function ClientInsurance() {
           <div style={{ padding: '16px', borderBottom: '1px solid var(--border)' }}>
             <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>POLICY DETAILS</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-              {policy.details.map(d => (
+              {details.map(d => (
                 <div key={d.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 8px', borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)' }}>
                   <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{d.label}</span>
                   <span style={{ fontSize: '9px', fontWeight: 600, color: 'var(--text-primary)' }}>{d.value}</span>
@@ -230,8 +273,8 @@ export default function ClientInsurance() {
           </div>
 
           <div style={{ padding: '16px' }}>
-            <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>AI RECOMMENDATIONS</div>
-            {policy.recommendations.map((rec, i) => (
+            <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>RECOMMENDATIONS</div>
+            {recs.map((rec, i) => (
               <div key={i} style={{ display: 'flex', gap: '10px', padding: '10px 12px', marginBottom: '6px', background: 'var(--orange-glow)', border: '1px solid rgba(255,102,0,0.2)', borderLeft: '2px solid var(--orange)' }}>
                 <span style={{ fontSize: '9px', color: 'var(--orange)', fontWeight: 700, flexShrink: 0 }}>0{i + 1}</span>
                 <span style={{ fontSize: '10px', color: 'var(--text-primary)', lineHeight: 1.6 }}>{rec}</span>
@@ -240,42 +283,50 @@ export default function ClientInsurance() {
           </div>
         </div>
 
+        {/* Right panel */}
         <div style={{ overflowY: 'auto', background: 'var(--bg-panel)' }}>
           <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border)', background: 'var(--bg-panel2)' }}>
             <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>ALL POLICIES SUMMARY</div>
           </div>
-          {policies.map((p, i) => (
-            <div key={p.id} onClick={() => setActivePolicy(i)} style={{ padding: '12px', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: i === activePolicy ? 'var(--orange-glow)' : 'transparent' }}
-              onMouseEnter={e => { if (i !== activePolicy) (e.currentTarget as HTMLElement).style.background = 'rgba(255,102,0,0.04)' }}
-              onMouseLeave={e => { if (i !== activePolicy) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '14px' }}>{p.icon}</span>
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: i === activePolicy ? 'var(--orange)' : 'var(--text-primary)' }}>{p.type}</span>
+          {policies.map((p, i) => {
+            const isActive = i === safeIdx
+            return (
+              <div key={p.id} onClick={() => setActivePolicy(i)} style={{ padding: '12px', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: isActive ? 'var(--orange-glow)' : 'transparent' }}
+                onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'rgba(255,102,0,0.04)' }}
+                onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '14px' }}>{p.icon}</span>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: isActive ? 'var(--orange)' : 'var(--text-primary)' }}>{p.type}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '8px', color: p.status === 'ACTIVE' ? 'var(--green)' : 'var(--red)', border: '1px solid ' + (p.status === 'ACTIVE' ? 'var(--green)' : 'var(--red)'), padding: '1px 4px', letterSpacing: '0.5px' }}>{p.status}</span>
+                    <button onClick={e => { e.stopPropagation(); setActivePolicy(i); setTimeout(openEdit, 0) }} style={{ padding: '1px 5px', fontSize: '8px', fontFamily: 'IBM Plex Mono', background: 'transparent', border: '1px solid var(--border-bright)', color: 'var(--text-dim)', cursor: 'pointer' }}>✎</button>
+                    <button onClick={e => { e.stopPropagation(); deletePolicy(p.id) }} style={{ padding: '1px 5px', fontSize: '8px', fontFamily: 'IBM Plex Mono', background: 'transparent', border: '1px solid rgba(255,34,68,0.3)', color: 'var(--red)', cursor: 'pointer' }}>✕</button>
+                  </div>
                 </div>
-                <span style={{ fontSize: '8px', color: p.statusColor, border: '1px solid ' + p.statusColor, padding: '1px 5px', letterSpacing: '1px' }}>{p.status}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{p.carrier || '—'}</span>
+                  <span style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-primary)' }}>{p.coverageAmount > 0 ? fmt(p.coverageAmount) : 'None'}</span>
+                </div>
+                <div style={{ height: '4px', background: 'var(--border-bright)', borderRadius: '2px', overflow: 'hidden' }}>
+                  <div style={{ width: p.score + '%', height: '100%', background: scoreColor(p.score), borderRadius: '2px' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
+                  <span style={{ fontSize: '8px', color: 'var(--text-dim)' }}>${p.annualPremium.toLocaleString()}/yr</span>
+                  <span style={{ fontSize: '8px', fontWeight: 700, color: scoreColor(p.score) }}>{p.score}/100</span>
+                </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{p.carrier}</span>
-                <span style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-primary)' }}>{p.coverage}</span>
-              </div>
-              <div style={{ height: '4px', background: 'var(--border-bright)', borderRadius: '2px', overflow: 'hidden' }}>
-                <div style={{ width: p.score + '%', height: '100%', background: scoreColor(p.score), borderRadius: '2px' }} />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
-                <span style={{ fontSize: '8px', color: 'var(--text-dim)' }}>{p.premium}</span>
-                <span style={{ fontSize: '8px', fontWeight: 700, color: scoreColor(p.score) }}>{p.score}/100</span>
-              </div>
-            </div>
-          ))}
+            )
+          })}
 
           <div style={{ padding: '12px' }}>
             <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>COVERAGE HEALTH</div>
             {[
-              { label: 'Policies Active', value: policies.filter(p => p.status === 'ACTIVE').length + '/' + policies.length, color: 'var(--green)' },
-              { label: 'Policies At Risk', value: policies.filter(p => p.status === 'NOT COVERED').length.toString(), color: 'var(--red)' },
-              { label: 'Total Annual Cost', value: '$14,800', color: 'var(--text-primary)' },
+              { label: 'Policies Active', value: activeCount + '/' + policies.length, color: 'var(--green)' },
+              { label: 'Needs Review', value: String(policies.filter(p => p.score < 60).length), color: 'var(--red)' },
+              { label: 'Total Annual Cost', value: '$' + totalPremiumVal.toLocaleString(), color: 'var(--text-primary)' },
               { label: 'Overall Score', value: overallScore + '/100', color: scoreColor(overallScore) },
             ].map(s => (
               <div key={s.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
@@ -283,6 +334,93 @@ export default function ClientInsurance() {
                 <span style={{ fontSize: '10px', fontWeight: 700, color: s.color }}>{s.value}</span>
               </div>
             ))}
+          </div>
+        </div>
+      </div>
+
+      {modal && (
+        <PolicyModal
+          form={form} setForm={setForm} modal={modal}
+          onSave={savePolicy} onClose={() => setModal(null)}
+          onDelete={() => policy && deletePolicy(policy.id)}
+        />
+      )}
+    </div>
+  )
+}
+
+function PolicyModal({ form, setForm, modal, onSave, onClose, onDelete }: {
+  form: Omit<PolicyItem, 'id'>; setForm: any; modal: 'add' | 'edit'
+  onSave: () => void; onClose: () => void; onDelete: () => void
+}) {
+  const f = (key: string, val: any) => setForm((p: any) => ({ ...p, [key]: val }))
+  const parseNum = (s: string) => parseInt(String(s).replace(/[^0-9]/g, '')) || 0
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--orange)', width: '460px', maxHeight: '88vh', overflowY: 'auto' }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-panel2)' }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>{modal === 'add' ? '+ ADD POLICY' : '✎ EDIT POLICY'}</span>
+          <span onClick={onClose} style={{ fontSize: '14px', color: 'var(--text-dim)', cursor: 'pointer' }}>✕</span>
+        </div>
+        <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+
+          <div>
+            <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '6px' }}>ICON</div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {POLICY_ICONS.map(ic => (
+                <span key={ic} onClick={() => f('icon', ic)} style={{ fontSize: '20px', cursor: 'pointer', padding: '4px', border: form.icon === ic ? '2px solid var(--orange)' : '2px solid transparent', borderRadius: '4px', opacity: form.icon === ic ? 1 : 0.5 }}>{ic}</span>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '4px' }}>POLICY TYPE</div>
+            <select value={form.type} onChange={e => f('type', e.target.value)} style={selectStyle}>
+              {POLICY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+
+          {[
+            { label: 'CARRIER / INSURER', key: 'carrier', placeholder: 'e.g. Northwestern Mutual' },
+            { label: 'POLICY NUMBER', key: 'policyNum', placeholder: 'e.g. NM-4821-L' },
+            { label: 'COVERAGE AMOUNT ($)', key: 'coverageAmount', placeholder: 'e.g. 2000000' },
+            { label: 'ANNUAL PREMIUM ($)', key: 'annualPremium', placeholder: 'e.g. 4200' },
+            { label: 'EXPIRY / TERM', key: 'expiry', placeholder: 'e.g. Term to 2038, To Age 65' },
+            { label: 'COVERAGE SCORE (0–100)', key: 'score', placeholder: 'e.g. 80' },
+          ].map(field => (
+            <div key={field.key}>
+              <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '4px' }}>{field.label}</div>
+              <input
+                type="text"
+                placeholder={field.placeholder}
+                value={String((form as any)[field.key])}
+                onChange={e => {
+                  const isNum = ['coverageAmount', 'annualPremium', 'score'].includes(field.key)
+                  f(field.key, isNum ? parseNum(e.target.value) : e.target.value)
+                }}
+                style={inputStyle}
+                onFocus={e => (e.target as HTMLElement).style.borderColor = 'var(--orange)'}
+                onBlur={e => (e.target as HTMLElement).style.borderColor = 'var(--border-bright)'}
+              />
+            </div>
+          ))}
+
+          <div>
+            <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '4px' }}>STATUS</div>
+            <select value={form.status} onChange={e => f('status', e.target.value)} style={selectStyle}>
+              {POLICY_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+            {modal === 'edit' && (
+              <button onClick={onDelete} style={{ padding: '10px', fontSize: '9px', fontFamily: 'IBM Plex Mono', background: 'transparent', border: '1px solid rgba(255,34,68,0.4)', color: 'var(--red)', cursor: 'pointer', letterSpacing: '1px' }}>DELETE</button>
+            )}
+            <button onClick={onClose} style={{ flex: 1, padding: '10px', fontSize: '10px', fontFamily: 'IBM Plex Mono', background: 'transparent', border: '1px solid var(--border-bright)', color: 'var(--text-secondary)', cursor: 'pointer', letterSpacing: '1px' }}>CANCEL</button>
+            <button onClick={onSave} style={{ flex: 2, padding: '10px', fontSize: '10px', fontFamily: 'IBM Plex Mono', background: 'var(--orange)', border: 'none', color: '#000', cursor: 'pointer', fontWeight: 700, letterSpacing: '2px' }}>
+              {modal === 'add' ? '+ ADD POLICY' : '✓ SAVE CHANGES'}
+            </button>
           </div>
         </div>
       </div>

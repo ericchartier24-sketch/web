@@ -346,6 +346,7 @@ export default function ClientMonteCarlo() {
                   { label: 'Horizon', value: timeHorizon + ' years', color: 'var(--text-primary)' },
                   { label: 'Withdrawal', value: withdrawalRate + '%/yr', color: 'var(--text-primary)' },
                   { label: 'Starting Value', value: client.portfolio, color: 'var(--text-primary)' },
+                  { label: 'Risk Profile', value: client.riskLabel, color: 'var(--text-primary)' },
                 ].map(a => (
                   <div key={a.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
                     <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{a.label}</span>

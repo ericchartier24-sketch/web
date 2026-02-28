@@ -3,11 +3,17 @@ import { useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useClients } from '@/lib/clientStore'
 
+function parsePortfolioValue(str: string): number {
+  if (!str) return 0
+  const clean = str.replace('$', '').trim()
+  if (clean.endsWith('M')) return parseFloat(clean) * 1000000
+  if (clean.endsWith('K')) return parseFloat(clean) * 1000
+  return parseFloat(clean) || 0
+}
+
 const reportCategories = [
   {
-    id: 0,
-    label: 'Personal Finance',
-    icon: '📊',
+    id: 0, label: 'Personal Finance', icon: '📊',
     reports: [
       { name: 'Personal Balance Sheet', desc: 'Complete assets, liabilities and net worth statement', updated: 'Feb 26, 2026', status: 'READY' },
       { name: 'Cash Flow Statement', desc: 'Monthly income, expenses and savings rate analysis', updated: 'Feb 26, 2026', status: 'READY' },
@@ -16,9 +22,7 @@ const reportCategories = [
     ]
   },
   {
-    id: 1,
-    label: 'Portfolio',
-    icon: '📈',
+    id: 1, label: 'Portfolio', icon: '📈',
     reports: [
       { name: 'Portfolio Performance', desc: 'Returns vs benchmark with attribution analysis', updated: 'Feb 26, 2026', status: 'READY' },
       { name: 'Asset Allocation Report', desc: 'Current vs target allocation with drift analysis', updated: 'Feb 26, 2026', status: 'READY' },
@@ -28,9 +32,7 @@ const reportCategories = [
     ]
   },
   {
-    id: 2,
-    label: 'Estate',
-    icon: '🏛',
+    id: 2, label: 'Estate', icon: '🏛',
     reports: [
       { name: 'Estate Summary', desc: 'Total estate value, tax exposure and transfer goals', updated: 'Feb 10, 2026', status: 'READY' },
       { name: 'Beneficiary Report', desc: 'All beneficiary designations across accounts', updated: 'Jan 15, 2026', status: 'READY' },
@@ -39,9 +41,7 @@ const reportCategories = [
     ]
   },
   {
-    id: 3,
-    label: 'Tax',
-    icon: '📋',
+    id: 3, label: 'Tax', icon: '📋',
     reports: [
       { name: '2025 Tax Projection', desc: 'Estimated federal and state tax liability for 2025', updated: 'Feb 26, 2026', status: 'READY' },
       { name: 'Tax Loss Harvesting', desc: 'Current harvest opportunities and realized losses YTD', updated: 'Feb 26, 2026', status: 'READY' },
@@ -50,9 +50,7 @@ const reportCategories = [
     ]
   },
   {
-    id: 4,
-    label: 'Insurance',
-    icon: '🛡',
+    id: 4, label: 'Insurance', icon: '🛡',
     reports: [
       { name: 'Insurance Coverage Summary', desc: 'All policies, coverage amounts and premium costs', updated: 'Feb 20, 2026', status: 'READY' },
       { name: 'Coverage Gap Analysis', desc: 'Identified gaps vs recommended coverage levels', updated: 'Feb 20, 2026', status: 'READY' },
@@ -60,42 +58,6 @@ const reportCategories = [
     ]
   },
 ]
-
-const balanceSheetData = {
-  assets: [
-    { item: 'Primary Residence', value: 1850000, category: 'Real Estate' },
-    { item: 'Vacation Property', value: 620000, category: 'Real Estate' },
-    { item: 'Investment Portfolio', value: 2940000, category: 'Investments' },
-    { item: '401k / IRA', value: 680000, category: 'Retirement' },
-    { item: 'Business Interest', value: 420000, category: 'Business' },
-    { item: 'Cash & Equivalents', value: 240000, category: 'Cash' },
-    { item: 'Personal Property', value: 180000, category: 'Personal' },
-  ],
-  liabilities: [
-    { item: 'Primary Mortgage', value: 480000, category: 'Real Estate' },
-    { item: 'Vacation Home Loan', value: 210000, category: 'Real Estate' },
-    { item: 'Auto Loans', value: 42000, category: 'Auto' },
-    { item: 'Credit Cards', value: 8200, category: 'Revolving' },
-  ]
-}
-
-const cashFlowData = {
-  income: [
-    { item: 'Robert W-2 Income', value: 185000 },
-    { item: 'Sarah W-2 Income', value: 142000 },
-    { item: 'Rental Income', value: 36000 },
-    { item: 'Investment Income', value: 26600 },
-  ],
-  expenses: [
-    { item: 'Housing (mortgage/taxes/ins)', value: 72000 },
-    { item: 'Income Taxes', value: 84200 },
-    { item: 'Retirement Contributions', value: 60000 },
-    { item: '529 / Education Savings', value: 14400 },
-    { item: 'Living Expenses', value: 96000 },
-    { item: 'Insurance Premiums', value: 14800 },
-    { item: 'Travel & Entertainment', value: 18000 },
-  ]
-}
 
 function statusColor(status) {
   if (status === 'READY') return 'var(--green)'
@@ -110,9 +72,49 @@ export default function ClientReports() {
   const [activeCategory, setActiveCategory] = useState(0)
   const [activeReport, setActiveReport] = useState(null)
 
+  const portfolioVal = parsePortfolioValue(client?.portfolio || '$2.94M')
+  const netWorthVal = parsePortfolioValue(client?.netWorth || '$4.28M')
+  const scale = netWorthVal / 4280000
+
+  const balanceSheetData = {
+    assets: [
+      { item: 'Primary Residence', value: Math.round(1850000 * scale), category: 'Real Estate' },
+      { item: 'Vacation Property', value: Math.round(620000 * scale), category: 'Real Estate' },
+      { item: 'Investment Portfolio', value: portfolioVal, category: 'Investments' },
+      { item: '401k / IRA', value: Math.round(680000 * scale), category: 'Retirement' },
+      { item: 'Business Interest', value: Math.round(420000 * scale), category: 'Business' },
+      { item: 'Cash & Equivalents', value: Math.round(240000 * scale), category: 'Cash' },
+      { item: 'Personal Property', value: Math.round(180000 * scale), category: 'Personal' },
+    ],
+    liabilities: [
+      { item: 'Primary Mortgage', value: Math.round(480000 * scale), category: 'Real Estate' },
+      { item: 'Vacation Home Loan', value: Math.round(210000 * scale), category: 'Real Estate' },
+      { item: 'Auto Loans', value: Math.round(42000 * scale), category: 'Auto' },
+      { item: 'Credit Cards', value: Math.round(8200 * scale), category: 'Revolving' },
+    ]
+  }
+
+  const cashFlowData = {
+    income: [
+      { item: 'Primary W-2 Income', value: Math.round(185000 * scale) },
+      { item: 'Secondary W-2 Income', value: Math.round(142000 * scale) },
+      { item: 'Rental Income', value: Math.round(36000 * scale) },
+      { item: 'Investment Income', value: Math.round(26600 * scale) },
+    ],
+    expenses: [
+      { item: 'Housing (mortgage/taxes/ins)', value: Math.round(72000 * scale) },
+      { item: 'Income Taxes', value: Math.round(84200 * scale) },
+      { item: 'Retirement Contributions', value: Math.round(60000 * scale) },
+      { item: '529 / Education Savings', value: Math.round(14400 * scale) },
+      { item: 'Living Expenses', value: Math.round(96000 * scale) },
+      { item: 'Insurance Premiums', value: Math.round(14800 * scale) },
+      { item: 'Travel & Entertainment', value: Math.round(18000 * scale) },
+    ]
+  }
+
   const totalAssets = balanceSheetData.assets.reduce((s, a) => s + a.value, 0)
   const totalLiabilities = balanceSheetData.liabilities.reduce((s, l) => s + l.value, 0)
-  const netWorth = totalAssets - totalLiabilities
+  const netWorthCalc = totalAssets - totalLiabilities
   const totalIncome = cashFlowData.income.reduce((s, i) => s + i.value, 0)
   const totalExpenses = cashFlowData.expenses.reduce((s, e) => s + e.value, 0)
   const netSavings = totalIncome - totalExpenses
@@ -153,7 +155,7 @@ export default function ClientReports() {
                 {[
                   { label: 'Total Assets', value: '$' + (totalAssets/1000000).toFixed(2) + 'M', color: 'var(--green)' },
                   { label: 'Total Liabilities', value: '$' + (totalLiabilities/1000).toFixed(0) + 'K', color: 'var(--red)' },
-                  { label: 'Net Worth', value: '$' + (netWorth/1000000).toFixed(2) + 'M', color: 'var(--orange)' },
+                  { label: 'Net Worth', value: '$' + (netWorthCalc/1000000).toFixed(2) + 'M', color: 'var(--orange)' },
                 ].map(m => (
                   <div key={m.label} style={{ padding: '14px', background: 'var(--bg-panel2)', border: '1px solid var(--border)', borderLeft: '2px solid ' + m.color }}>
                     <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '4px' }}>{m.label}</div>
@@ -204,7 +206,7 @@ export default function ClientReports() {
                 {[
                   { label: 'Total Income', value: '$' + (totalIncome/1000).toFixed(0) + 'K/yr', color: 'var(--green)' },
                   { label: 'Total Expenses', value: '$' + (totalExpenses/1000).toFixed(0) + 'K/yr', color: 'var(--red)' },
-                  { label: 'Net Savings', value: '$' + (netSavings/1000).toFixed(0) + 'K/yr', color: netSavings > 0 ? 'var(--orange)' : 'var(--red)' },
+                  { label: 'Net Savings', value: '$' + (Math.abs(netSavings)/1000).toFixed(0) + 'K/yr', color: netSavings > 0 ? 'var(--orange)' : 'var(--red)' },
                 ].map(m => (
                   <div key={m.label} style={{ padding: '14px', background: 'var(--bg-panel2)', border: '1px solid var(--border)', borderLeft: '2px solid ' + m.color }}>
                     <div style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '4px' }}>{m.label}</div>
@@ -243,7 +245,7 @@ export default function ClientReports() {
               <div style={{ marginTop: '16px', padding: '12px 16px', background: 'var(--orange-glow)', border: '1px solid rgba(255,102,0,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{ fontSize: '9px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '2px' }}>SAVINGS RATE</div>
-                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--orange)' }}>{Math.round((netSavings / totalIncome) * 100)}%</div>
+                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--orange)' }}>{totalIncome > 0 ? Math.round((netSavings / totalIncome) * 100) : 0}%</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '9px', color: 'var(--text-dim)', letterSpacing: '2px', marginBottom: '2px' }}>ANNUAL NET SAVINGS</div>

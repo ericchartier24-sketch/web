@@ -3,16 +3,13 @@ import { useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useClients } from '@/lib/clientStore'
 
-const estateAssets = [
-  { asset: 'Primary Residence', value: 1850000, type: 'Real Estate', taxable: true },
-  { asset: 'Investment Portfolio', value: 2940000, type: 'Financial', taxable: true },
-  { asset: '401k / IRA Accounts', value: 680000, type: 'Retirement', taxable: false },
-  { asset: 'Life Insurance', value: 2000000, type: 'Insurance', taxable: false },
-  { asset: 'Business Interest', value: 420000, type: 'Business', taxable: true },
-  { asset: 'Personal Property', value: 180000, type: 'Personal', taxable: true },
-  { asset: 'Vacation Property', value: 620000, type: 'Real Estate', taxable: true },
-  { asset: 'Cash & Equivalents', value: 240000, type: 'Financial', taxable: true },
-]
+function parsePortfolioValue(str: string): number {
+  if (!str) return 0
+  const clean = str.replace('$', '').trim()
+  if (clean.endsWith('M')) return parseFloat(clean) * 1000000
+  if (clean.endsWith('K')) return parseFloat(clean) * 1000
+  return parseFloat(clean) || 0
+}
 
 const documents = [
   { doc: 'Revocable Living Trust', status: 'CURRENT', updated: 'Jan 2024', color: 'var(--green)' },
@@ -25,26 +22,12 @@ const documents = [
   { doc: 'Family Limited Partnership', status: 'NOT DONE', updated: 'N/A', color: 'var(--red)' },
 ]
 
-const beneficiaries = [
-  { name: 'Sarah Chen', relation: 'Spouse', alloc: '50%', account: 'All Accounts', type: 'Primary' },
-  { name: 'Michael Chen', relation: 'Son', alloc: '25%', account: 'Trust', type: 'Contingent' },
-  { name: 'Emily Chen', relation: 'Daughter', alloc: '25%', account: 'Trust', type: 'Contingent' },
-  { name: 'Chen Family Trust', relation: 'Trust', alloc: '100%', account: '401k Rollover', type: 'Contingent' },
-]
-
-const strategies = [
-  { title: 'Irrevocable Life Insurance Trust (ILIT)', impact: '-$2M from taxable estate', priority: 'URGENT', color: 'var(--red)', detail: 'Removing $2M life insurance from taxable estate saves an estimated $800K in estate taxes at current rates.' },
-  { title: 'Annual Gift Tax Exclusion Program', impact: '-$72K/yr from estate', priority: 'HIGH', color: 'var(--orange)', detail: 'Gift $18,000 per year to each of 4 recipients tax-free. Over 10 years this removes $720K from the taxable estate.' },
-  { title: 'Charitable Remainder Trust (CRT)', impact: '-$420K from estate', priority: 'MED', color: 'var(--yellow)', detail: 'Transfer appreciated business interest into CRT to avoid capital gains and generate charitable deduction.' },
-  { title: 'Qualified Opportunity Zone Investment', impact: 'Defer $180K in gains', priority: 'MED', color: 'var(--yellow)', detail: 'Roll $180K in capital gains into QOZ fund to defer taxes and potentially exclude future appreciation.' },
-]
-
 const timeline = [
   { year: '2025', event: 'Establish ILIT', status: 'URGENT', color: 'var(--red)', detail: 'Engage attorney immediately — premiums increase with age' },
-  { year: '2025', event: 'Begin Gift Tax Program', status: 'URGENT', color: 'var(--red)', detail: 'Start $18K annual gifting to 4 beneficiaries this calendar year' },
+  { year: '2025', event: 'Begin Gift Tax Program', status: 'URGENT', color: 'var(--red)', detail: 'Start $18K annual gifting to beneficiaries this calendar year' },
   { year: '2026', event: 'Review Healthcare Directive', status: 'PLANNED', color: 'var(--yellow)', detail: 'Update healthcare directive and HIPAA authorization documents' },
   { year: '2027', event: 'Trust Review & Update', status: 'PLANNED', color: 'var(--yellow)', detail: 'Comprehensive 3-year trust review with estate attorney' },
-  { year: '2029', event: 'FLP Evaluation', status: 'FUTURE', color: 'var(--text-dim)', detail: 'Evaluate Family Limited Partnership as estate grows toward $10M' },
+  { year: '2029', event: 'FLP Evaluation', status: 'FUTURE', color: 'var(--text-dim)', detail: 'Evaluate Family Limited Partnership as estate grows' },
   { year: '2031', event: 'Retirement Estate Transition', status: 'FUTURE', color: 'var(--text-dim)', detail: 'Update beneficiary designations and trust funding at retirement' },
 ]
 
@@ -55,11 +38,48 @@ export default function ClientEstate() {
   const [activeTab, setActiveTab] = useState(0)
   const tabs = ['Overview', 'Documents', 'Beneficiaries', 'Strategies', 'Timeline']
 
+  const netWorthVal = parsePortfolioValue(client?.netWorth || '$4.28M')
+  const portfolioVal = parsePortfolioValue(client?.portfolio || '$2.94M')
+  const scale = netWorthVal / 4280000
+
+  const lastName = (client?.name || 'Family').split(/\s+/).pop() || 'Family'
+
+  const estateAssets = [
+    { asset: 'Primary Residence', value: Math.round(1850000 * scale), type: 'Real Estate', taxable: true },
+    { asset: 'Investment Portfolio', value: portfolioVal, type: 'Financial', taxable: true },
+    { asset: '401k / IRA Accounts', value: Math.round(680000 * scale), type: 'Retirement', taxable: false },
+    { asset: 'Life Insurance', value: Math.round(2000000 * scale), type: 'Insurance', taxable: false },
+    { asset: 'Business Interest', value: Math.round(420000 * scale), type: 'Business', taxable: true },
+    { asset: 'Personal Property', value: Math.round(180000 * scale), type: 'Personal', taxable: true },
+    { asset: 'Vacation Property', value: Math.round(620000 * scale), type: 'Real Estate', taxable: true },
+    { asset: 'Cash & Equivalents', value: Math.round(240000 * scale), type: 'Financial', taxable: true },
+  ]
+
+  const beneficiaries = [
+    { name: client?.name || 'Primary Beneficiary', relation: 'Primary', alloc: '50%', account: 'All Accounts', type: 'Primary' },
+    { name: 'Family Member 1', relation: 'Beneficiary', alloc: '25%', account: 'Trust', type: 'Contingent' },
+    { name: 'Family Member 2', relation: 'Beneficiary', alloc: '25%', account: 'Trust', type: 'Contingent' },
+    { name: lastName + ' Family Trust', relation: 'Trust', alloc: '100%', account: 'Rollover IRA', type: 'Contingent' },
+  ]
+
+  const ilifAmount = Math.round(2000000 * scale)
+  const giftAmount = Math.round(72000 * scale)
+  const crtAmount = Math.round(420000 * scale)
+  const qozAmount = Math.round(180000 * scale)
+  const ilifTaxSavings = Math.round(ilifAmount * 0.4)
+
+  const strategies = [
+    { title: 'Irrevocable Life Insurance Trust (ILIT)', impact: '-' + (ilifAmount >= 1000000 ? '$' + (ilifAmount/1000000).toFixed(1) + 'M' : '$' + Math.round(ilifAmount/1000) + 'K') + ' from taxable estate', priority: 'URGENT', color: 'var(--red)', detail: 'Removing ' + (ilifAmount >= 1000000 ? '$' + (ilifAmount/1000000).toFixed(1) + 'M' : '$' + Math.round(ilifAmount/1000) + 'K') + ' life insurance from taxable estate saves an estimated $' + Math.round(ilifTaxSavings/1000) + 'K in estate taxes at current rates.' },
+    { title: 'Annual Gift Tax Exclusion Program', impact: '-$' + Math.round(giftAmount/1000) + 'K/yr from estate', priority: 'HIGH', color: 'var(--orange)', detail: 'Gift $18,000 per year to each of 4 recipients tax-free. Over 10 years this removes $' + Math.round(giftAmount * 10 / 1000) + 'K from the taxable estate.' },
+    { title: 'Charitable Remainder Trust (CRT)', impact: '-$' + Math.round(crtAmount/1000) + 'K from estate', priority: 'MED', color: 'var(--yellow)', detail: 'Transfer appreciated assets into CRT to avoid capital gains and generate a charitable deduction.' },
+    { title: 'Qualified Opportunity Zone Investment', impact: 'Defer $' + Math.round(qozAmount/1000) + 'K in gains', priority: 'MED', color: 'var(--yellow)', detail: 'Roll $' + Math.round(qozAmount/1000) + 'K in capital gains into a QOZ fund to defer taxes and potentially exclude future appreciation.' },
+  ]
+
   const totalEstate = estateAssets.reduce((s, a) => s + a.value, 0)
   const taxableEstate = estateAssets.filter(a => a.taxable).reduce((s, a) => s + a.value, 0)
   const exemption = 13610000
   const estEstateTax = taxableEstate > exemption ? (taxableEstate - exemption) * 0.4 : 0
-  const transferGoal = 5000000
+  const transferGoal = Math.round(5000000 * scale)
   const successProb = 72
 
   if (!client) return (
@@ -86,7 +106,7 @@ export default function ClientEstate() {
         {[
           { label: 'Total Estate Value', value: '$' + (totalEstate/1000000).toFixed(2) + 'M', color: 'var(--green)' },
           { label: 'Est. Estate Tax', value: estEstateTax > 0 ? '$' + (estEstateTax/1000).toFixed(0) + 'K' : '$0', color: estEstateTax > 0 ? 'var(--red)' : 'var(--green)' },
-          { label: 'Transfer Goal', value: '$' + (transferGoal/1000000).toFixed(1) + 'M', color: 'var(--orange)' },
+          { label: 'Transfer Goal', value: transferGoal >= 1000000 ? '$' + (transferGoal/1000000).toFixed(1) + 'M' : '$' + Math.round(transferGoal/1000) + 'K', color: 'var(--orange)' },
           { label: 'Success Probability', value: successProb + '%', color: successProb >= 80 ? 'var(--green)' : successProb >= 60 ? 'var(--yellow)' : 'var(--red)' },
         ].map(m => (
           <div key={m.label} style={{ padding: '12px 16px', borderRight: '1px solid var(--border)', background: 'var(--bg-panel2)' }}>

@@ -1,23 +1,7 @@
 'use client'
-import { useState } from 'react'
-
-const initialMessages = [
-  {
-    type: 'ai',
-    text: "Welcome back. I've analyzed your current portfolio and goals. Your retirement projection shows an 87% success probability — strong, but your estate transfer goal at 42% needs attention. Want me to run scenarios?",
-    time: '09:41:02'
-  },
-  {
-    type: 'user',
-    text: "What's pulling down the estate goal?",
-    time: '09:41:18'
-  },
-  {
-    type: 'ai',
-    text: "Three primary factors: (1) Current life insurance coverage gap of ~$800K vs estate tax exposure. (2) No trust structure for the taxable account ($1.32M). (3) RMDs from Robert's 401k will erode the estate by ~$340K over 10 years in the base case.",
-    time: '09:41:21'
-  }
-]
+import { useState, useEffect } from 'react'
+import { useParams } from 'next/navigation'
+import { useClients, Client } from '@/lib/clientStore'
 
 const quickChips = [
   'Retirement %',
@@ -28,9 +12,40 @@ const quickChips = [
   'Monte Carlo',
 ]
 
+function getInitialMessages(client: Client | undefined) {
+  const firstName = (client?.name || 'your client').split(/[\s&]+/)[0]
+  const gs = client?.goalScore ?? 87
+  const estateProb = Math.round(gs * 0.48)
+  return [
+    {
+      type: 'ai',
+      text: `Welcome back. I've analyzed ${firstName}'s portfolio and goals. Retirement projection shows a ${gs}% success probability — strong, but the estate transfer goal at ${estateProb}% needs attention. Want me to run scenarios?`,
+      time: '09:41:02'
+    },
+    {
+      type: 'user',
+      text: "What's pulling down the estate goal?",
+      time: '09:41:18'
+    },
+    {
+      type: 'ai',
+      text: `Three primary factors: (1) Life insurance coverage may have a gap relative to estate tax exposure. (2) Consider trust structures for taxable accounts to reduce estate liability. (3) Required minimum distributions from retirement accounts will erode estate value over time in the base case.`,
+      time: '09:41:21'
+    }
+  ]
+}
+
 export default function RightPanel() {
-  const [messages, setMessages] = useState(initialMessages)
+  const { id } = useParams()
+  const { getClient } = useClients()
+  const client = getClient(id as string)
+
+  const [messages, setMessages] = useState(() => getInitialMessages(client))
   const [input, setInput] = useState('')
+
+  useEffect(() => {
+    setMessages(getInitialMessages(client))
+  }, [client?.id])
 
   function getTime() {
     const now = new Date()

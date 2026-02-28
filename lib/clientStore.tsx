@@ -12,6 +12,51 @@ export type Account = {
   notes: string
 }
 
+export type GoalItem = {
+  id: number
+  icon: string
+  name: string
+  targetYear: number
+  targetAmount: number
+  currentSaved: number
+  monthlyContrib: number
+  successProb: number
+}
+
+export type TaxIncomeItem = {
+  id: number
+  source: string
+  amount: number
+  taxable: number
+  rate: string
+  type: string
+}
+
+export type TaxDeductionItem = {
+  id: number
+  item: string
+  amount: number
+  status: string
+}
+
+export type TaxData = {
+  income: TaxIncomeItem[]
+  deductions: TaxDeductionItem[]
+}
+
+export type PolicyItem = {
+  id: number
+  type: string
+  icon: string
+  carrier: string
+  policyNum: string
+  coverageAmount: number
+  annualPremium: number
+  status: string
+  expiry: string
+  score: number
+}
+
 export type Client = {
   id: string
   name: string
@@ -28,6 +73,9 @@ export type Client = {
   tags: string[]
   hasData: boolean
   accounts: Account[]
+  goals?: GoalItem[]
+  taxData?: TaxData
+  policies?: PolicyItem[]
 }
 
 const defaultClients: Client[] = [

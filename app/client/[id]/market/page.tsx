@@ -12,6 +12,14 @@ const indices = [
   { sym: '10-YR YIELD', val: '4.438%', chg: '-0.012', pct: '-0.27%', ytd: '+0.3%', up: false },
 ]
 
+const crypto = [
+  { sym: 'BTC', name: 'Bitcoin', val: '$94,218', chg: '+2.34%', up: true, mktCap: '$1.86T' },
+  { sym: 'ETH', name: 'Ethereum', val: '$2,641', chg: '-1.12%', up: false, mktCap: '$318B' },
+  { sym: 'SOL', name: 'Solana', val: '$178.44', chg: '+3.21%', up: true, mktCap: '$84B' },
+  { sym: 'XRP', name: 'XRP', val: '$2.184', chg: '+0.88%', up: true, mktCap: '$125B' },
+  { sym: 'COIN', name: 'Coinbase', val: '$248.62', chg: '+1.44%', up: true, mktCap: '$63B' },
+]
+
 const sectors = [
   { name: 'Technology', chg: '+1.24%', weight: '29.3%', up: true },
   { name: 'Healthcare', chg: '+0.48%', weight: '12.8%', up: true },
@@ -24,17 +32,6 @@ const sectors = [
   { name: 'Real Estate', chg: '-0.44%', weight: '2.3%', up: false },
   { name: 'Materials', chg: '+0.09%', weight: '2.6%', up: true },
   { name: 'Consumer Staples', chg: '-0.18%', weight: '5.3%', up: false },
-]
-
-const holdings = [
-  { ticker: 'VTI', name: 'Vanguard Total Market', shares: 2840, price: 248.42, value: 705512, chg: '+0.44%', alloc: '24.0%', up: true },
-  { ticker: 'VXUS', name: 'Vanguard Intl', shares: 3200, price: 61.18, value: 195776, chg: '-0.18%', alloc: '6.7%', up: false },
-  { ticker: 'BND', name: 'Vanguard Bond', shares: 4100, price: 72.84, value: 298644, alloc: '10.2%', chg: '-0.08%', up: false },
-  { ticker: 'QQQ', name: 'Invesco NASDAQ', shares: 820, price: 448.22, value: 367540, alloc: '12.5%', chg: '+0.68%', up: true },
-  { ticker: 'VNQ', name: 'Vanguard REIT', shares: 1240, price: 88.14, value: 109294, alloc: '3.7%', chg: '-0.44%', up: false },
-  { ticker: 'GLD', name: 'SPDR Gold Shares', shares: 480, price: 187.43, value: 89966, alloc: '3.1%', chg: '+0.23%', up: true },
-  { ticker: 'AAPL', name: 'Apple Inc.', shares: 620, price: 224.18, value: 138992, alloc: '4.7%', chg: '+1.12%', up: true },
-  { ticker: 'MSFT', name: 'Microsoft Corp.', shares: 380, price: 412.84, value: 156879, alloc: '5.3%', chg: '+0.88%', up: true },
 ]
 
 const news = [
@@ -112,14 +109,6 @@ export default function ClientMarket() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-dim)', fontSize: '11px', letterSpacing: '2px' }}>CLIENT NOT FOUND</div>
   )
 
-  if (!client.hasData) return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
-      <div style={{ fontSize: '32px' }}>📈</div>
-      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px' }}>NO MARKET DATA YET</div>
-      <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Complete account setup first to view market analysis for {client.name}</div>
-    </div>
-  )
-
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column' }}>
 
@@ -151,21 +140,19 @@ export default function ClientMarket() {
           </div>
 
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>CLIENT HOLDINGS</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '60px 1fr 60px 70px 80px 60px 50px', padding: '4px 6px', borderBottom: '1px solid var(--border-bright)' }}>
-              {['TICKER', 'NAME', 'SHARES', 'PRICE', 'VALUE', 'ALLOC', 'CHG'].map(h => (
+            <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '2px', marginBottom: '10px' }}>CRYPTO MARKETS</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '48px 1fr 90px 64px 90px', padding: '4px 6px', borderBottom: '1px solid var(--border-bright)' }}>
+              {['SYM', 'NAME', 'PRICE', 'CHG', 'MKT CAP'].map(h => (
                 <span key={h} style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '1px' }}>{h}</span>
               ))}
             </div>
-            {holdings.map(h => (
-              <div key={h.ticker} style={{ display: 'grid', gridTemplateColumns: '60px 1fr 60px 70px 80px 60px 50px', padding: '7px 6px', borderBottom: '1px solid var(--border)', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--cyan)' }}>{h.ticker}</span>
-                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{h.name}</span>
-                <span style={{ fontSize: '9px', color: 'var(--text-primary)' }}>{h.shares.toLocaleString()}</span>
-                <span style={{ fontSize: '9px', color: 'var(--text-primary)' }}>${h.price.toFixed(2)}</span>
-                <span style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-primary)' }}>${(h.value/1000).toFixed(1)}K</span>
-                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{h.alloc}</span>
-                <span style={{ fontSize: '9px', fontWeight: 700, color: h.up ? 'var(--green)' : 'var(--red)' }}>{h.chg}</span>
+            {crypto.map(c => (
+              <div key={c.sym} style={{ display: 'grid', gridTemplateColumns: '48px 1fr 90px 64px 90px', padding: '8px 6px', borderBottom: '1px solid var(--border)', alignItems: 'center' }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--cyan)' }}>{c.sym}</span>
+                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{c.name}</span>
+                <span style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-primary)' }}>{c.val}</span>
+                <span style={{ fontSize: '9px', fontWeight: 700, color: c.up ? 'var(--green)' : 'var(--red)' }}>{c.chg}</span>
+                <span style={{ fontSize: '9px', color: 'var(--text-secondary)' }}>{c.mktCap}</span>
               </div>
             ))}
           </div>

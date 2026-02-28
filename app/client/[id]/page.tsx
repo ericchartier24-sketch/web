@@ -65,9 +65,13 @@ export default function ClientDashboard() {
     }
     const updatedAccounts = [...(client?.accounts || []), newAccount]
     const totalValue = updatedAccounts.reduce((s, a) => s + a.value, 0)
+    const valStr = '$' + (totalValue >= 1000000 ? (totalValue/1000000).toFixed(2) + 'M' : (totalValue/1000).toFixed(0) + 'K')
     updateClient(id as string, {
       accounts: updatedAccounts,
-      portfolio: '$' + (totalValue >= 1000000 ? (totalValue/1000000).toFixed(2) + 'M' : (totalValue/1000).toFixed(0) + 'K'),
+      portfolio: valStr,
+      netWorth: valStr,
+      hasData: true,
+      goalScore: client?.goalScore || 25,
     })
     setForm(emptyAccountForm)
     setSelectedType('')
@@ -275,6 +279,11 @@ export default function ClientDashboard() {
         <div style={{ fontSize: '36px' }}>📁</div>
         <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--orange)', letterSpacing: '3px' }}>NO DATA ON FILE</div>
         <div style={{ fontSize: '10px', color: 'var(--text-secondary)', letterSpacing: '1px' }}>Begin setup to build this client's financial profile</div>
+        {accounts.length > 0 && (
+          <button onClick={handleFinishSetup} style={{ marginTop: '8px', padding: '8px 20px', fontSize: '10px', fontFamily: 'IBM Plex Mono', background: 'var(--orange)', border: 'none', color: '#000', cursor: 'pointer', fontWeight: 700, letterSpacing: '2px' }}>
+            ACTIVATE CLIENT ({accounts.length} ACCOUNT{accounts.length !== 1 ? 'S' : ''} ON FILE) →
+          </button>
+        )}
       </div>
 
       <div style={{ padding: '0 20px 20px' }}>
